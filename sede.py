@@ -254,8 +254,13 @@ def _estado_encargo(e):
             e["estado"] = "error"
     elif p is None and time.time() - e.get("t", 0) > 5:
         try:
-            os.kill(e.get("pid", 0), 0)
-        except OSError:
+            pid = int(e.get("pid") or 0)
+            if pid <= 0:
+                raise OSError
+            os.kill(pid, 0)
+            if time.time() - e.get("t", 0) > 6 * 3600:  # PID reutilizado tras reiniciar: no hay encargo tan largo
+                raise OSError
+        except (OSError, ValueError):
             e["estado"] = "error"   # el servidor se reinició y el proceso ya no está
     return e
 

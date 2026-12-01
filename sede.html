@@ -70,9 +70,6 @@ input.f:focus,textarea.f:focus,select.f:focus{border-color:var(--accent)}
 textarea.f{resize:vertical;min-height:88px}
 /* Resumen */
 .view{max-width:1320px;margin-inline:auto}
-.workspace-footer{margin-top:auto;padding:20px 10px 4px;color:#becce4;font-size:13px}
-.workspace-footer a{color:inherit;display:flex;align-items:center;gap:8px}
-.workspace-footer a:hover{color:#fff}
 .overview-header{align-items:center;margin-bottom:26px}
 .overview-header h1{font-size:clamp(28px,4.2vw,42px);line-height:1.12;letter-spacing:-.043em}
 .date-label{color:var(--mute);font-size:13px;margin:0 0 7px}
@@ -178,21 +175,44 @@ aside{background:var(--side);border-right:1px solid var(--line)}
 .navl{color:var(--faint);letter-spacing:.1em}
 .nav{color:var(--mute)}.nav:hover{background:var(--card2);color:var(--ink)}.nav.on{background:var(--tint);color:var(--accent2);box-shadow:none}.nav.on svg{stroke:var(--accent2)}
 .nav b{background:var(--card2);color:var(--mute)}.nav b.hot{background:var(--accent);color:#fff}
-.workspace-footer{color:var(--mute)}.workspace-footer a:hover{color:var(--ink)}
 .card{box-shadow:none;border-radius:var(--r)}
 .card.click:hover{border-color:var(--accent);transform:none}
 .btn{background:var(--accent);color:#fff;border-radius:999px;font-weight:500}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .stat .n{color:var(--ink)}
 input.f:focus,textarea.f:focus,select.f:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+
+.biz-nav,.biz-panel .actions,.form-overlay .actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.biz-nav [aria-current]{background:var(--tint);color:var(--accent2)}
+.biz-panel,.form-overlay{--err:var(--bad)}
+.biz-panel .meta,.biz-panel .hint,.biz-panel small,.biz-panel .empty{color:var(--mute)}
+.biz-panel .grid2,.biz-panel .form,.form-overlay .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.biz-panel .form,.form-overlay .form{margin:12px 0}
+.biz-panel label,.form-overlay label{display:grid;gap:4px;align-content:start}
+.biz-panel .wide,.form-overlay .wide{grid-column:1/-1}
+.biz-panel input:not([type=checkbox]),.biz-panel select,.biz-panel textarea,.form-overlay input,.form-overlay select,.form-overlay textarea{width:100%;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
+.biz-panel button,.form-overlay button{font:inherit;cursor:pointer;background:var(--accent);color:var(--bg);border:1px solid transparent;border-radius:20px;padding:7px 12px}
+.biz-panel button.ghost,.biz-panel button.x,.form-overlay button.ghost{background:var(--card2);color:var(--ink);border-color:var(--line)}
+.biz-panel button:disabled,.form-overlay button:disabled{opacity:.55;cursor:default}
+.biz-panel .lrow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.biz-panel .grow{flex:1;min-width:0}
+.biz-panel .cols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(190px,1fr);gap:10px;overflow-x:auto;padding-bottom:8px}
+.biz-panel .col,.biz-panel .it{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px}
+.biz-panel .col h4{margin:0 0 8px}.biz-panel .it{background:var(--card);cursor:pointer;margin-bottom:6px}
+.biz-panel .due,.form-overlay .err{color:var(--bad)}.biz-panel .soon{color:var(--warn)}
+.modal.form-overlay{width:auto;max-height:none;border:0;border-radius:0;box-shadow:none;position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:#0008;padding:16px}
+.form-overlay>.card{width:min(560px,100%);max-height:90dvh;overflow:auto}
 </style>
 </head>
 <body>
 <aside id="side" aria-label="Navegación de la Sede"></aside>
 <nav class="mob" id="mob" aria-label="Navegación de la Sede"></nav>
-<main id="main"><p class="muted" role="status">Cargando la Sede…</p></main>
+<main><nav id="app-links" class="app-links" aria-label="Aplicaciones de Makoy"></nav><div id="main"><p class="muted" role="status">Cargando la Sede…</p></div></main>
 <div class="ov" id="ov" onclick="if(event.target===this)cerrar()"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mh"><h3 id="mt"></h3><span id="ma"></span><button class="ib" onclick="cerrar()" aria-label="Cerrar">Cerrar</button></div><div class="mb" id="mb"></div></div></div>
 <div class="toast" id="toast" role="status"></div>
+<script src="/ui_comun.js"></script>
+<script src="/biz.js"></script>
+<script defer src="/app_links.js"></script>
 <script>
 const I={
  home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
@@ -243,7 +263,7 @@ function md(t){
     if(l.trim())o+=`<p>${inl(l)}</p>`;i++}
   return `<div class="md">${o}</div>`;
 }
-function modal(t,html,acc="",actualizar=false){
+function sedeModal(t,html,acc="",actualizar=false){
   const ov=$("#ov"), abierto=ov.classList.contains("on");
   if(!actualizar){
     modalVersion++;
@@ -280,7 +300,7 @@ document.addEventListener("click",e=>{
 });
 async function verNota(ruta){
   try{const n=await api("/api/sede/nota?ruta="+encodeURIComponent(ruta));
-    modal(n.titulo,md(n.texto),["localhost","127.0.0.1"].includes(location.hostname)?`<button class="btn ghost sm" onclick="obsidian('${esc(ruta).replace(/'/g,"\\'")}')">${ico("obs")}Obsidian</button>`:"")}catch(e){toast(e.message)}
+    sedeModal(n.titulo,md(n.texto),["localhost","127.0.0.1"].includes(location.hostname)?`<button class="btn ghost sm" onclick="obsidian('${esc(ruta).replace(/'/g,"\\'")}')">${ico("obs")}Obsidian</button>`:"")}catch(e){toast(e.message)}
 }
 async function obsidian(ruta){if(!["localhost","127.0.0.1"].includes(location.hostname))return verNota(ruta);try{await api("/api/sede/obsidian",{method:"POST",body:{ruta}});toast("Abierto en Obsidian")}catch(e){toast(e.message)}}
 /* navegación */
@@ -288,10 +308,10 @@ function menu(){
   const hash=location.hash.slice(1),d=S?.departamentos||[];
   const r=["en-curso","departamentos",""].includes(hash)?"resumen":hash;
   const pend=(S?.ideas.claude||[]).filter(x=>!x.opinion).length,run=(S?.encargos||[]).filter(e=>e.estado==="en marcha").length;
-  const it=(h,ic,t,b="",hot)=>`<button class="nav ${r===h?"on":""}" onclick="location.hash='${h}'">${ico(ic)}<span>${t}</span>${b!==""?`<b class="${hot?"hot":""}">${b}</b>`:""}</button>`;
-  const dp=d.map(x=>{const h="dpto/"+encodeURIComponent(x.nombre);return `<button class="nav ${r===h?"on":""}" onclick="location.hash='${h}'"><span class="dot" style="background:${COL[x.nombre]||"#888"}"></span><span>${esc(CORTO[x.nombre]||x.nombre)}</span>${x.cuentas["En curso"]?`<b>${x.cuentas["En curso"]}</b>`:""}</button>`}).join("");
-  const top=it("resumen","home","Resumen")+it("ideas","idea","Ideas",pend||"",pend>0)+it("encargos","send","Encargos",run||"",run>0)+it("grafo","graph","Grafo")+it("conexiones","ref","Conexiones")+it("consumo","graph","Consumo");
-  $("#side").innerHTML=`<div class="brand"><i>${ico("sede")}</i>Sede</div><div class="navl">Espacio de trabajo</div>${top}<div class="navl">Departamentos</div>${dp}<div class="workspace-footer"><a href="/">${ico("obs")} Abrir Makoy</a></div>`;
+  const it=(h,ic,t,b="",hot)=>`<button class="nav ${(r===h||r.startsWith(h+"/"))?"on":""}" onclick="location.hash='${h}'">${ico(ic)}<span>${t}</span>${b!==""?`<b class="${hot?"hot":""}">${b}</b>`:""}</button>`;
+  const dp=d.map(x=>{const h="dpto/"+encodeURIComponent(x.nombre);return `<button class="nav ${(r===h||r.startsWith(h+"/"))?"on":""}" onclick="location.hash='${h}'"><span class="dot" style="background:${COL[x.nombre]||"#888"}"></span><span>${esc(CORTO[x.nombre]||x.nombre)}</span>${x.cuentas["En curso"]?`<b>${x.cuentas["En curso"]}</b>`:""}</button>`}).join("");
+  const top=it("resumen","home","Resumen")+it("ideas","idea","Ideas",pend||"",pend>0)+it("encargos","send","Encargos",run||"",run>0)+it("grafo","graph","Grafo")+it("conexiones","ref","Conexiones")+it("consumo","graph","Consumo")+it("negocio","ref","Negocio");
+  $("#side").innerHTML=`<div class="brand"><i>${ico("sede")}</i>Sede</div><div class="navl">Espacio de trabajo</div>${top}<div class="navl">Departamentos</div>${dp}`;
   const mob=$("#mob");
   const scroll=mob.scrollLeft;
   mob.innerHTML=top+dp;
@@ -306,9 +326,17 @@ async function cargar(){
   }
 }
 async function ruta(){
-  if(!S&&!(await cargar()))return;
-  menu();const r=decodeURIComponent(location.hash.slice(1)||"resumen");
-  const m=$("#main");m.scrollTop=0;
+  const r = decodeURIComponent(location.hash.slice(1) || "resumen");
+  const m = $("#main");
+  if (r === "negocio" || r.startsWith("negocio/")) {
+    menu();
+    m.parentElement.scrollTop = 0;
+    return negocio(m, r.split("/")[1]);
+  }
+  if (!S && !(await cargar())) return;
+  if (r !== decodeURIComponent(location.hash.slice(1) || "resumen")) return;
+  menu();
+  m.parentElement.scrollTop = 0;
   if(["resumen","en-curso","departamentos"].includes(r)){
     resumen(m);
     document.getElementById(r)?.scrollIntoView({block:"start"});
@@ -320,6 +348,28 @@ async function ruta(){
   if(r==="consumo")return consumo(m);
   if(r==="grafo")return grafo(m);
   if(r.startsWith("dpto/"))return dpto(m,r.slice(5));
+}
+const seccionesNegocio = {clientes: "Clientes", presu: "Presupuestos", qr: "QR y NFC", empleo: "Candidaturas", ruta: "Ruta CV"};
+const panelesNegocio = new Map();
+async function negocio(main, tab) {
+  if (!Object.hasOwn(seccionesNegocio, tab)) tab = "clientes";
+  main.innerHTML = `<div class="top"><h1>Negocio</h1></div>
+    <nav class="biz-nav" aria-label="Negocio">${Object.entries(seccionesNegocio).map(([id, label]) =>
+      `<a class="btn ghost" href="#negocio/${id}"${id === tab ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>`;
+  if (!panelesNegocio.has(tab)) {
+    const panel = document.createElement("section");
+    panel.className = "biz-panel";
+    panel.setAttribute("aria-label", seccionesNegocio[tab]);
+    panelesNegocio.set(tab, panel);
+  }
+  const panel = panelesNegocio.get(tab);
+  main.append(panel);
+  if (!panel.firstChild) panel.innerHTML = '<p class="muted" role="status">Cargando…</p>';
+  try { await BUSINESS[tab](panel); }
+  catch (error) {
+    panel.innerHTML = `<div class="card"><p role="alert">${esc(error.message)}</p><button class="ghost">Reintentar</button></div>`;
+    panel.querySelector("button").onclick = () => negocio(main, tab);
+  }
 }
 window.addEventListener("hashchange",ruta);
 /* vistas */
@@ -590,9 +640,9 @@ function encargos(m){
   prepararEncargo("nm","nb","ntx",()=>$("#nt").value);
 }
 async function verEnc(id){
-  const pinta=(e,actualizar=false)=>{modal(`${e.trabajador} · ${e.inicio}`,`<p class="small muted" style="margin-top:0">${esc(e.texto)}</p>${e.aviso?`<p class="small muted">${esc(e.aviso)}</p>`:""}${e.revisor?`<p class="small muted">Revisión: ${esc(e.revisor)}</p>`:""}${e.salida?(e.motor==="openrouter"?`<pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(e.salida)}</pre>`:md(e.salida)):`<p class="muted">${e.estado==="en marcha"?"Trabajando…":"Sin resultado disponible."}</p>`}`,
+  const pinta=(e,actualizar=false)=>{sedeModal(`${e.trabajador} · ${e.inicio}`,`<p class="small muted" style="margin-top:0">${esc(e.texto)}</p>${e.aviso?`<p class="small muted">${esc(e.aviso)}</p>`:""}${e.revisor?`<p class="small muted">Revisión: ${esc(e.revisor)}</p>`:""}${e.salida?(e.motor==="openrouter"?`<pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(e.salida)}</pre>`:md(e.salida)):`<p class="muted">${e.estado==="en marcha"?"Trabajando…":"Sin resultado disponible."}</p>`}`,
     pill(e)+(e.ruta_borrador?` <button type="button" class="ib" data-wiki-nota="${esc(e.ruta_borrador)}">Abrir nota</button>`:"")+(e.tokens?` <span class="chip">${fmtk(e.tokens)} tokens · ${e.turnos||"?"} pasos</span>`:"")+(e.estado==="en marcha"&&e.motor!=="openrouter"?` <button class="ib" onclick="pararEnc('${e.id}')">Parar</button>`:""),actualizar)};
-  modal("Encargo",'<p class="muted" role="status">Cargando encargo…</p>');
+  sedeModal("Encargo",'<p class="muted" role="status">Cargando encargo…</p>');
   const version=modalVersion;
   const url="/api/sede/encargo/"+encodeURIComponent(id);
   const consultar=async(ultimo=null)=>{
@@ -605,7 +655,7 @@ async function verEnc(id){
       else if(ultimo!==null)refrescar(false);
     }catch(error){
       if(version!==modalVersion)return;
-      if(ultimo===null)modal("Encargo",`<p role="alert">${esc(error.message)}</p>`,"",true);
+      if(ultimo===null)sedeModal("Encargo",`<p role="alert">${esc(error.message)}</p>`,"",true);
       else{
         toast(error.message);
         encargoPoll=setTimeout(()=>consultar(ultimo),10000);
@@ -636,7 +686,7 @@ function grafo(m){
   <button class="btn ghost" onclick="obsidian('INDICE.md')">${ico("obs")}Abrir el Vault</button></div><iframe class="g" src="/api/sede/grafo" title="Grafo de Graphify"></iframe></div>`;
 }
 async function refrescar(aviso=true){if(await cargar()){ruta();if(aviso)toast("Actualizado")}}
-ruta();setInterval(()=>{if(!$("#ov").classList.contains("on")&&document.visibilityState==="visible"&&!document.activeElement?.matches("input,textarea,select"))refrescar(false)},60000);
+ruta();setInterval(()=>{if(!location.hash.startsWith("#negocio")&&!$("#ov").classList.contains("on")&&document.visibilityState==="visible"&&!document.activeElement?.matches("input,textarea,select"))refrescar(false)},60000);
 </script>
 </body>
 </html>
