@@ -86,6 +86,8 @@ textarea.f{resize:vertical;min-height:88px}
 .panel-list{display:grid}
 .panel-row{display:flex;align-items:center;gap:11px;width:100%;min-width:0;text-align:left;color:var(--ink);padding:11px 0;border:0;border-top:1px solid var(--line);background:transparent;cursor:pointer}
 .panel-row:hover .panel-title{color:var(--accent2)}
+#ecosistema .panel-row{justify-content:space-between;cursor:default}
+#ecosistema .panel-row strong{text-align:right}
 .panel-row .dot{width:7px;height:7px}
 .panel-copy{display:grid;gap:3px;flex:1;min-width:0}
 .panel-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13.5px;font-weight:620;overflow-wrap:anywhere}
@@ -207,7 +209,7 @@ input.f:focus,textarea.f:focus,select.f:focus{border-color:var(--accent);box-sha
 <body>
 <aside id="side" aria-label="Navegación de la Sede"></aside>
 <nav class="mob" id="mob" aria-label="Navegación de la Sede"></nav>
-<main><nav id="app-links" class="app-links" aria-label="Aplicaciones de Makoy"></nav><div id="main"><p class="muted" role="status">Cargando la Sede…</p></div></main>
+<main><nav id="app-links" data-enlace-movil="sede" class="app-links" aria-label="Aplicaciones de Makoy"></nav><div id="main"><p class="muted" role="status">Cargando la Sede…</p></div></main>
 <div class="ov" id="ov" onclick="if(event.target===this)cerrar()"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mh"><h3 id="mt"></h3><span id="ma"></span><button class="ib" onclick="cerrar()" aria-label="Cerrar">Cerrar</button></div><div class="mb" id="mb"></div></div></div>
 <div class="toast" id="toast" role="status"></div>
 <script src="/ui_comun.js"></script>
@@ -310,7 +312,7 @@ function menu(){
   const pend=(S?.ideas.claude||[]).filter(x=>!x.opinion).length,run=(S?.encargos||[]).filter(e=>e.estado==="en marcha").length;
   const it=(h,ic,t,b="",hot)=>`<button class="nav ${(r===h||r.startsWith(h+"/"))?"on":""}" onclick="location.hash='${h}'">${ico(ic)}<span>${t}</span>${b!==""?`<b class="${hot?"hot":""}">${b}</b>`:""}</button>`;
   const dp=d.map(x=>{const h="dpto/"+encodeURIComponent(x.nombre);return `<button class="nav ${(r===h||r.startsWith(h+"/"))?"on":""}" onclick="location.hash='${h}'"><span class="dot" style="background:${COL[x.nombre]||"#888"}"></span><span>${esc(CORTO[x.nombre]||x.nombre)}</span>${x.cuentas["En curso"]?`<b>${x.cuentas["En curso"]}</b>`:""}</button>`}).join("");
-  const top=it("resumen","home","Resumen")+it("ideas","idea","Ideas",pend||"",pend>0)+it("encargos","send","Encargos",run||"",run>0)+it("grafo","graph","Grafo")+it("conexiones","ref","Conexiones")+it("consumo","graph","Consumo")+it("negocio","ref","Negocio");
+  const top=it("resumen","home","Resumen")+it("ideas","idea","Ideas",pend||"",pend>0)+it("propuestas","idea","Propuestas")+it("encargos","send","Encargos",run||"",run>0)+it("grafo","graph","Grafo")+it("conexiones","ref","Conexiones")+it("consumo","graph","Consumo")+it("negocio","ref","Negocio");
   $("#side").innerHTML=`<div class="brand"><i>${ico("sede")}</i>Sede</div><div class="navl">Espacio de trabajo</div>${top}<div class="navl">Departamentos</div>${dp}`;
   const mob=$("#mob");
   const scroll=mob.scrollLeft;
@@ -343,6 +345,7 @@ async function ruta(){
     return;
   }
   if(r==="ideas")return ideas(m);
+  if(r==="propuestas")return verPropuestas(m);
   if(r==="encargos")return encargos(m);
   if(r==="conexiones")return conexiones(m);
   if(r==="consumo")return consumo(m);
@@ -373,6 +376,42 @@ async function negocio(main, tab) {
 }
 window.addEventListener("hashchange",ruta);
 /* vistas */
+async function ecosistema(panel){
+  const estado=panel.querySelector("[data-ecosistema]");
+  try{
+    const e=await api("/api/sede/ecosistema");
+    const numero=(n,decimales=0)=>Number(n).toLocaleString("es-ES",{maximumFractionDigits:decimales});
+    const espacio=e.ext?`${numero(e.ext.libre/1e9,1)} GB libres de ${numero(e.ext.total/1e9,1)} GB`:"Sin conectar";
+    const compilaciones=numero(e.compilaciones.length)+(e.compilaciones_pausadas?" · En pausa":"");
+    estado.innerHTML=`
+      <div class="panel-row"><span>Juego esta semana</span><strong>${numero(e.horas_juego_semana,2)} h</strong></div>
+      <div class="panel-row"><span>Modo juego</span><strong>${e.modo_juego?"Activo":"Inactivo"}</strong></div>
+      <div class="panel-row"><span>Compilaciones</span><strong>${compilaciones}</strong></div>
+      <div class="panel-row"><span>Descargas activas</span><strong>${numero(e.descargas.activas)}${e.descargas.externas?" · aria2 externo activo":""}</strong></div>
+      <div class="panel-row"><span>Espacio en EXT</span><strong>${espacio}</strong></div>
+      <div data-barras></div>`;
+    barras(panel);
+  }catch(e){
+    estado.textContent="No se pudo consultar el ecosistema.";
+  }
+}
+// Barras de progreso de ChatGPT, Claude e IAs gratuitas (de /api/actividad); se refrescan mientras la tarjeta esté en pantalla
+async function barras(panel){
+  const caja=panel.querySelector("[data-barras]");
+  if(!caja||!document.body.contains(caja))return;
+  const t=s=>s>=3600?`${Math.floor(s/3600)} h ${Math.round(s%3600/60)} min`:s>=60?`${Math.round(s/60)} min`:`${Math.round(s)} s`;
+  const barra=(nombre,pct,extra)=>`<div style="margin:10px 0 2px"><div class="panel-row" style="padding:0"><span>${esc(nombre)}</span><strong>${Math.round(pct)}%</strong></div>
+    <div style="height:6px;border-radius:3px;background:rgba(127,127,127,.2);overflow:hidden"><div style="height:100%;width:${Math.max(2,Math.min(100,pct))}%;background:currentColor;opacity:.85;transition:width .6s"></div></div>
+    <small style="opacity:.6">${extra}</small></div>`;
+  try{
+    const a=await api("/api/actividad");
+    const filas=a.motores.flatMap(m=>m.tareas.map(x=>barra(`${m.nombre} · ${x.titulo}`,x.progreso,x.restante?`≈ ${t(x.restante)} restantes`:"en marcha")));
+    caja.innerHTML=`<div class="panel-row"><span>Trabajando ahora</span><strong>${a.total}${a.restante?` · ≈ ${t(a.restante)}`:""}</strong></div>`
+      +(filas.join("")||`<small style="opacity:.6">Nada en marcha.</small>`)
+      +`<div class="panel-row"><a href="/actividad">Ver Actividad y mandar órdenes →</a></div>`;
+  }catch(e){caja.innerHTML=`<small style="opacity:.6">Actividad no disponible.</small>`;}
+  setTimeout(()=>barras(panel),4000);
+}
 function resumen(m){
   const departamentos=S.departamentos;
   const total=estado=>departamentos.reduce((n,d)=>n+d.cuentas[estado],0);
@@ -422,6 +461,10 @@ function resumen(m){
           </button>`).join(""):'<p class="empty">Los encargos aparecerán aquí.</p>'}</div>
       </section>
     </div>
+    <section class="card overview-panel">
+      <header class="panel-heading"><h2>Ecosistema</h2></header>
+      <div class="panel-list" id="ecosistema"><div data-ecosistema role="status">Consultando el Mac…</div></div>
+    </section>
     <h2 id="departamentos">Departamentos</h2>
     <div class="grid department-grid">${departamentos.map(d=>`
       <a class="card click department-card" href="${rutaDpto(d.nombre)}">
@@ -436,6 +479,7 @@ function resumen(m){
     </footer>
   </div>`;
   m.querySelectorAll("[data-encargo]").forEach(b=>b.onclick=()=>verEnc(b.dataset.encargo));
+  ecosistema(m.querySelector("#ecosistema"));
 }
 const fmtk=n=>n>=1e6?(n/1e6).toFixed(1).replace(".",",")+" M":n>=1e3?Math.round(n/1e3)+" k":String(n);
 const pill=e=>e.estado==="en marcha"?`<span class="pill run">En marcha</span>`:e.estado==="hecho"?`<span class="pill ok">Hecho</span>`:`<span class="pill err">Error</span>`;
@@ -479,6 +523,70 @@ function ideas(m){
     try{S.ideas=await api("/api/sede/idea/reaccion",{method:"POST",body:{fecha:b.dataset.f,n:+b.dataset.n,titulo:b.dataset.t,reaccion:r}});toast(r==="🔥"?"Marcada para hacerla ya":"Guardado en Obsidian");menu();ideas(m)}catch(e){toast(e.message)}});
   $("#ni").onsubmit=async ev=>{ev.preventDefault();const v=ev.target.querySelector("input").value.trim();if(!v)return;
     try{S.ideas=await api("/api/sede/idea",{method:"POST",body:{texto:v}});toast("Idea guardada");ideas(m)}catch(e){toast(e.message)}};
+}
+async function verPropuestas(m){
+  const actual=()=>location.hash==="#propuestas";
+  const cuerpo=()=>m.querySelector("#listaPropuestas");
+  if(!cuerpo())m.innerHTML=`<div class="view"><div class="top"><h1>Propuestas</h1>
+    <button class="btn ghost" data-wiki-nota="Sede/Propuestas.md">${ico("obs")}Ver nota</button></div>
+    <div id="listaPropuestas"><p class="muted" role="status">Cargando propuestas…</p></div></div>`;
+  const destino=cuerpo();
+  const consulta=Symbol();
+  destino.consulta=consulta;
+  const vigente=()=>actual()&&destino.isConnected&&destino.consulta===consulta;
+  try{
+    const datos=await api("/api/sede/propuestas");
+    if(!vigente())return;
+    destino.innerHTML=datos.apps.map(app=>{
+      const tarjetas=datos.propuestas.filter(p=>p.app===app).map(p=>{
+        const descartada=p.opinion.startsWith("👎");
+        const tramitada=/^(🔥|👍|👎)/u.test(p.opinion);
+        const acciones=p.hecha||tramitada?"":`<button class="rb" data-accion="lanzar">🔥 Hacer ya</button>
+          <button class="rb" data-accion="organizar">👍 Organizar</button>
+          <button class="rb" data-accion="descartar">👎 Descartar</button>`;
+        const encargo=p.opinion.match(/^🔥 Encargo ([a-f0-9]{10})(?:$| ·)/u)?.[1];
+        return `<div class="card idea" data-propuesta="${esc(p.id)}">
+          <span class="chip">Esfuerzo ${esc(p.esfuerzo)}</span><h4>${esc(p.titulo)}</h4><p>${esc(p.motivo)}</p>
+          ${p.opinion?`<p class="small muted">${esc(p.opinion)}</p>`:""}
+          <div class="reac">${descartada?"":`<label class="small"><input type="checkbox" ${p.hecha?"checked":""}
+            aria-label="Hecha: ${esc(p.titulo)}"> Hecha</label>`}${acciones}
+          ${encargo?`<button class="ib" data-encargo="${esc(encargo)}">Ver encargo</button>`:""}
+          ${p.opinion.startsWith("👍")?'<a class="small" href="#dpto/Direcci%C3%B3n">Ver Dirección</a>':""}</div></div>`;
+      });
+      return `<h2>${esc(app)}</h2><div class="grid">${tarjetas.join("")||'<p class="empty">Sin propuestas.</p>'}</div>`;
+    }).join("");
+    destino.querySelectorAll("[data-encargo]").forEach(b=>b.onclick=()=>verEnc(b.dataset.encargo));
+    destino.querySelectorAll("[data-propuesta]").forEach(card=>{
+      const controles=card.querySelectorAll("button,input");
+      const enviar=async accion=>{
+        controles.forEach(c=>c.disabled=true);
+        try{
+          const r=await api("/api/sede/propuestas",{method:"POST",body:{id:card.dataset.propuesta,accion}});
+          if(r.encargo){
+            S.encargos=[r.encargo,...S.encargos.filter(e=>e.id!==r.encargo.id)].slice(0,30);
+            menu();
+          }
+          toast(r.encargo?"Encargo lanzado":{organizar:"Añadida a Por hacer de Dirección",descartar:"Propuesta descartada",
+            hecha:"Marcada como hecha",pendiente:"Marcada como pendiente"}[accion]);
+          if(actual())await verPropuestas(m);
+          if(r.encargo&&actual())verEnc(r.encargo.id);
+        }catch(e){
+          toast(e.message);
+          if(actual()&&e.status===409)await verPropuestas(m);
+          const casilla=card.querySelector("input");
+          if(casilla)casilla.checked=casilla.defaultChecked;
+        }finally{controles.forEach(c=>c.disabled=false)}
+      };
+      card.querySelectorAll("[data-accion]").forEach(b=>b.onclick=()=>enviar(b.dataset.accion));
+      const casilla=card.querySelector("input");
+      if(casilla)casilla.onchange=()=>enviar(casilla.checked?"hecha":"pendiente");
+    });
+  }catch(e){
+    if(vigente()){
+      destino.innerHTML=`<div class="card"><p role="alert">${esc(e.message)}</p><button class="btn ghost">Reintentar</button></div>`;
+      destino.querySelector("button").onclick=()=>verPropuestas(m);
+    }
+  }
 }
 function campoMotor(id){
   const asistentes=Object.entries(S.motores).filter(([id])=>id!=="openrouter");
@@ -688,5 +796,6 @@ function grafo(m){
 async function refrescar(aviso=true){if(await cargar()){ruta();if(aviso)toast("Actualizado")}}
 ruta();setInterval(()=>{if(!location.hash.startsWith("#negocio")&&!$("#ov").classList.contains("on")&&document.visibilityState==="visible"&&!document.activeElement?.matches("input,textarea,select"))refrescar(false)},60000);
 </script>
+<script defer src="/enlaces.js"></script>
 </body>
 </html>

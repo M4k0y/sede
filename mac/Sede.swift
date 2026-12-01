@@ -149,10 +149,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         let view = NSMenu(title: "Visualización")
         view.addItem(withTitle: "Recargar", action: #selector(reload), keyEquivalent: "r")
         view.addItem(withTitle: "Abrir en el navegador", action: #selector(openInBrowser), keyEquivalent: "")
+        let mobile = view.addItem(withTitle: "Abrir en el móvil…", action: #selector(openOnMobile), keyEquivalent: "")
+        mobile.target = self
         viewItem.submenu = view
         NSApp.mainMenu = main
     }
     @objc func reload() { startServerIfNeeded { self.web.reload() } }
+    @objc func openOnMobile() {
+        let links = URL(string: "http://localhost:8765/enlaces?app=sede")!
+        startServerIfNeeded { self.web.load(URLRequest(url: links)) }
+        window.makeKeyAndOrderFront(nil)
+    }
     @objc func openInBrowser() { NSWorkspace.shared.open(URL(string: "http://localhost:8765")!) }
 }
 
