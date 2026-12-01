@@ -559,11 +559,15 @@ def _cola_devhub_paso():
 
 
 def _cola_devhub_bucle():
+    n = 0
     while True:
         try:
             _cola_devhub_paso()
+            if n % 3 == 0:
+                subprocess.run([sys.executable, str(Path.home() / ".devhub/inventario.py")], timeout=30, capture_output=True)
         except Exception:
             pass
+        n += 1
         time.sleep(90)
 
 

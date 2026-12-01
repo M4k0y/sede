@@ -162,6 +162,29 @@ iframe.g{width:100%;height:calc(100vh - 170px);border:1px solid var(--line);bord
   .kan{grid-template-columns:1fr}
   h1{font-size:24px}
 }
+
+/* ===== Tema minimalista: grafito, hueso y verde salvia ===== */
+:root{--sans:"SF Pro Display","Helvetica Neue","Avenir Next",system-ui,sans-serif;
+  --bg:#fafaf8;--side:#f2f2ee;--card:#ffffff;--card2:#f5f5f1;--line:#e6e6e0;--ink:#1d2321;--mute:#5d6662;--faint:#7a847f;
+  --accent:#2f7d6d;--accent2:#1f6153;--tint:#e3f0ec;--ok:#2f7d4f;--warn:#9a6a14;--bad:#b0364a;--r:12px}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1211;--side:#0a0d0c;--card:#151b19;--card2:#1b2220;--line:#262f2c;--ink:#e9eeeb;--mute:#a4afaa;--faint:#8b9792;
+  --accent:#5fb7a3;--accent2:#8fd3c2;--tint:#16302a;--ok:#7fd8a6;--warn:#f0c77b;--bad:#ff9daf}}
+body{font-family:var(--sans);font-weight:400;letter-spacing:-.005em}
+h1,h2,.stat .n,.overview-header h1,.brand{font-family:var(--sans);font-weight:300;letter-spacing:-.03em}
+h1{font-weight:300}
+h2{font-weight:500;font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--mute)}
+aside{background:var(--side);border-right:1px solid var(--line)}
+.brand{color:var(--ink);font-weight:500}.brand i{background:var(--accent);box-shadow:none}.brand i svg{stroke:#fff}
+.navl{color:var(--faint);letter-spacing:.1em}
+.nav{color:var(--mute)}.nav:hover{background:var(--card2);color:var(--ink)}.nav.on{background:var(--tint);color:var(--accent2);box-shadow:none}.nav.on svg{stroke:var(--accent2)}
+.nav b{background:var(--card2);color:var(--mute)}.nav b.hot{background:var(--accent);color:#fff}
+.workspace-footer{color:var(--mute)}.workspace-footer a:hover{color:var(--ink)}
+.card{box-shadow:none;border-radius:var(--r)}
+.card.click:hover{border-color:var(--accent);transform:none}
+.btn{background:var(--accent);color:#fff;border-radius:999px;font-weight:500}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.stat .n{color:var(--ink)}
+input.f:focus,textarea.f:focus,select.f:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
 </style>
 </head>
 <body>
