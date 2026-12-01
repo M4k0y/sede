@@ -769,7 +769,12 @@ def register(app, lan_ip, tailscale_ip):
             orden = "Organiza esta idea: añádela a «Por hacer» del tablero adecuado con 2-4 pasos concretos y fecha"
         if orden:
             try:
-                encargo(EncargoIn(motor="codex" if "🔥" in r else "ia", trabajador="organizador", texto=f"{orden}. No envíes, compres ni publiques nada. Idea: {texto_idea}"), request)
+                encargo(EncargoIn(motor="claude", trabajador="organizador", texto=f"{orden}. No envíes, compres ni publiques nada. Idea: {texto_idea}"), request)
+                encargo(EncargoIn(motor="claude", trabajador="ideas-dinero", texto=(
+                    "A Álvaro le ha gustado esta idea: " + texto_idea + ". Aprende de ello: añade UNA línea nueva a «Lo que Claude ha aprendido de tus reacciones» "
+                    "en Wiki/Ideas compartidas.md y añade 3 ideas NUEVAS, distintas y no repetidas, inspiradas en lo que le gusta, bajo la fecha de hoy "
+                    "en «Ideas de Claude» (formato: `N. **Título.** texto — estado: nueva · tu opinión: `, continuando la numeración). "
+                    "No repitas ideas ya reaccionadas con 👎 ni series descartadas. No envíes, compres ni publiques nada.")), request)
             except HTTPException:
                 pass  # si hay 3 en marcha, la reacción queda guardada igualmente
         return _ideas()
