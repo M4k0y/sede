@@ -184,27 +184,8 @@ aside{background:var(--side);border-right:1px solid var(--line)}
 .stat .n{color:var(--ink)}
 input.f:focus,textarea.f:focus,select.f:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
 
-.biz-nav,.biz-panel .actions,.form-overlay .actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
-.biz-nav [aria-current]{background:var(--tint);color:var(--accent2)}
-.biz-panel,.form-overlay{--err:var(--bad)}
-.biz-panel .meta,.biz-panel .hint,.biz-panel small,.biz-panel .empty{color:var(--mute)}
-.biz-panel .grid2,.biz-panel .form,.form-overlay .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
-.biz-panel .form,.form-overlay .form{margin:12px 0}
-.biz-panel label,.form-overlay label{display:grid;gap:4px;align-content:start}
-.biz-panel .wide,.form-overlay .wide{grid-column:1/-1}
-.biz-panel input:not([type=checkbox]),.biz-panel select,.biz-panel textarea,.form-overlay input,.form-overlay select,.form-overlay textarea{width:100%;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
-.biz-panel button,.form-overlay button{font:inherit;cursor:pointer;background:var(--accent);color:var(--bg);border:1px solid transparent;border-radius:20px;padding:7px 12px}
-.biz-panel button.ghost,.biz-panel button.x,.form-overlay button.ghost{background:var(--card2);color:var(--ink);border-color:var(--line)}
-.biz-panel button:disabled,.form-overlay button:disabled{opacity:.55;cursor:default}
-.biz-panel .lrow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
-.biz-panel .grow{flex:1;min-width:0}
-.biz-panel .cols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(190px,1fr);gap:10px;overflow-x:auto;padding-bottom:8px}
-.biz-panel .col,.biz-panel .it{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px}
-.biz-panel .col h4{margin:0 0 8px}.biz-panel .it{background:var(--card);cursor:pointer;margin-bottom:6px}
-.biz-panel .due,.form-overlay .err{color:var(--bad)}.biz-panel .soon{color:var(--warn)}
-.modal.form-overlay{width:auto;max-height:none;border:0;border-radius:0;box-shadow:none;position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:#0008;padding:16px}
-.form-overlay>.card{width:min(560px,100%);max-height:90dvh;overflow:auto}
 </style>
+<link rel="stylesheet" href="/app/assets/biz.css">
 </head>
 <body>
 <aside id="side" aria-label="Navegación de la Sede"></aside>
@@ -214,6 +195,7 @@ input.f:focus,textarea.f:focus,select.f:focus{border-color:var(--accent);box-sha
 <div class="toast" id="toast" role="status"></div>
 <script src="/ui_comun.js"></script>
 <script src="/biz.js"></script>
+<script src="/app/assets/sede_empleo.js"></script>
 <script defer src="/app_links.js"></script>
 <script>
 const I={
@@ -311,8 +293,8 @@ function menu(){
   const r=["en-curso","departamentos",""].includes(hash)?"resumen":hash;
   const pend=(S?.ideas.claude||[]).filter(x=>!x.opinion).length,run=(S?.encargos||[]).filter(e=>e.estado==="en marcha").length;
   const it=(h,ic,t,b="",hot)=>`<button class="nav ${(r===h||r.startsWith(h+"/"))?"on":""}" onclick="location.hash='${h}'">${ico(ic)}<span>${t}</span>${b!==""?`<b class="${hot?"hot":""}">${b}</b>`:""}</button>`;
-  const dp=d.map(x=>{const h="dpto/"+encodeURIComponent(x.nombre);return `<button class="nav ${(r===h||r.startsWith(h+"/"))?"on":""}" onclick="location.hash='${h}'"><span class="dot" style="background:${COL[x.nombre]||"#888"}"></span><span>${esc(CORTO[x.nombre]||x.nombre)}</span>${x.cuentas["En curso"]?`<b>${x.cuentas["En curso"]}</b>`:""}</button>`}).join("");
-  const top=it("resumen","home","Resumen")+it("ideas","idea","Ideas",pend||"",pend>0)+it("propuestas","idea","Propuestas")+it("encargos","send","Encargos",run||"",run>0)+it("grafo","graph","Grafo")+it("conexiones","ref","Conexiones")+it("consumo","graph","Consumo")+it("negocio","ref","Negocio");
+  const dp=d.map(x=>{const h="dpto/"+encodeURIComponent(x.nombre);return `<button class="nav ${(r===h||r.startsWith(h+"/")||(x.nombre==="Departamento de Empleo"&&r.startsWith("empleo/")))?"on":""}" onclick="location.hash='${h}'"><span class="dot" style="background:${COL[x.nombre]||"#888"}"></span><span>${esc(CORTO[x.nombre]||x.nombre)}</span>${x.cuentas["En curso"]?`<b>${x.cuentas["En curso"]}</b>`:""}</button>`}).join("");
+  const top=it("resumen","home","Resumen")+it("ideas","idea","Ideas",pend||"",pend>0)+it("propuestas","idea","Propuestas")+it("encargos","send","Encargos",run||"",run>0)+it("grafo","graph","Grafo")+it("conexiones","ref","Conexiones")+it("consumo","graph","Consumo");
   $("#side").innerHTML=`<div class="brand"><i>${ico("sede")}</i>Sede</div><div class="navl">Espacio de trabajo</div>${top}<div class="navl">Departamentos</div>${dp}`;
   const mob=$("#mob");
   const scroll=mob.scrollLeft;
@@ -331,9 +313,17 @@ async function ruta(){
   const r = decodeURIComponent(location.hash.slice(1) || "resumen");
   const m = $("#main");
   if (r === "negocio" || r.startsWith("negocio/")) {
+    const tab = r.split("/")[1];
+    if (tab === "empleo" || tab === "ruta") location.replace("#empleo/" + (tab === "empleo" ? "candidaturas" : "ruta"));
+    else location.replace("/app/caja#" + (["presu","qr"].includes(tab) ? tab : "clientes"));
+    return;
+  }
+  if (r.startsWith("empleo/")) {
+    if (!S) await cargar();
+    if (r !== decodeURIComponent(location.hash.slice(1))) return;
     menu();
     m.parentElement.scrollTop = 0;
-    return negocio(m, r.split("/")[1]);
+    return empleo(m, r.split("/")[1]);
   }
   if (!S && !(await cargar())) return;
   if (r !== decodeURIComponent(location.hash.slice(1) || "resumen")) return;
@@ -352,26 +342,26 @@ async function ruta(){
   if(r==="grafo")return grafo(m);
   if(r.startsWith("dpto/"))return dpto(m,r.slice(5));
 }
-const seccionesNegocio = {clientes: "Clientes", presu: "Presupuestos", qr: "QR y NFC", empleo: "Candidaturas", ruta: "Ruta CV"};
-const panelesNegocio = new Map();
-async function negocio(main, tab) {
-  if (!Object.hasOwn(seccionesNegocio, tab)) tab = "clientes";
-  main.innerHTML = `<div class="top"><h1>Negocio</h1></div>
-    <nav class="biz-nav" aria-label="Negocio">${Object.entries(seccionesNegocio).map(([id, label]) =>
-      `<a class="btn ghost" href="#negocio/${id}"${id === tab ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>`;
-  if (!panelesNegocio.has(tab)) {
+const seccionesEmpleo = {candidaturas: "Candidaturas", ruta: "Ruta CV"};
+const panelesEmpleo = new Map();
+async function empleo(main, tab) {
+  if (!Object.hasOwn(seccionesEmpleo, tab)) tab = "candidaturas";
+  main.innerHTML = `<div class="top"><h1>Empleo</h1></div>
+    <nav class="biz-nav" aria-label="Empleo">${Object.entries(seccionesEmpleo).map(([id, label]) =>
+      `<a class="btn ghost" href="#empleo/${id}"${id === tab ? ' aria-current="page"' : ""}>${label}</a>`).join("")}<a class="btn ghost" href="#dpto/Departamento%20de%20Empleo">Tablero de Empleo</a></nav>`;
+  if (!panelesEmpleo.has(tab)) {
     const panel = document.createElement("section");
     panel.className = "biz-panel";
-    panel.setAttribute("aria-label", seccionesNegocio[tab]);
-    panelesNegocio.set(tab, panel);
+    panel.setAttribute("aria-label", seccionesEmpleo[tab]);
+    panelesEmpleo.set(tab, panel);
   }
-  const panel = panelesNegocio.get(tab);
+  const panel = panelesEmpleo.get(tab);
   main.append(panel);
   if (!panel.firstChild) panel.innerHTML = '<p class="muted" role="status">Cargando…</p>';
-  try { await BUSINESS[tab](panel); }
+  try { await BUSINESS[tab === "candidaturas" ? "empleo" : tab](panel); }
   catch (error) {
     panel.innerHTML = `<div class="card"><p role="alert">${esc(error.message)}</p><button class="ghost">Reintentar</button></div>`;
-    panel.querySelector("button").onclick = () => negocio(main, tab);
+    panel.querySelector("button").onclick = () => empleo(main, tab);
   }
 }
 window.addEventListener("hashchange",ruta);
@@ -492,6 +482,7 @@ async function dpto(m,n){
    <form class="add" data-s="${s}"><input class="f" placeholder="Añadir…" maxlength="300"><button class="btn sm">+</button></form></div>`;
   m.innerHTML=`<div class="view"><div class="top"><div><div class="row"><span class="dot" style="background:${COL[n]||"#888"};width:12px;height:12px"></span><h1>${esc(n)}</h1></div><p class="sub">${esc(d.mision)}</p></div>
    <button class="btn ghost" onclick="obsidian('Sede/${esc(n)}.md')">${ico("obs")}Abrir en Obsidian</button></div>
+   ${n==="Departamento de Empleo"?'<nav class="biz-nav" aria-label="Herramientas de Empleo"><a class="btn ghost" href="#empleo/candidaturas">Candidaturas</a><a class="btn ghost" href="#empleo/ruta">Ruta CV</a></nav>':""}
    ${d.trabajadores.length?`<div class="card"><div class="row" style="margin-bottom:10px"><b>Encargar</b>${d.trabajadores.length>1?`<select class="f" id="et" style="width:auto;padding:6px 10px">${d.trabajadores.map(t=>`<option>${t}</option>`).join("")}</select>`:`<span class="chip ac">${esc(d.trabajadores[0])}</span>`}${campoMotor("dm")}</div>
    <textarea class="f" id="etx" placeholder="${esc(d.pedir.replace(/«|»/g,""))}"></textarea>
    ${controlesEncargo("dm")}
@@ -510,10 +501,10 @@ async function dpto(m,n){
 }
 function ideas(m){
   const I=S.ideas,R=[["👍","Me gusta"],["👎","No"],["🔥","Hazlo ya"]];
-  m.innerHTML=`<div class="view"><div class="top"><div><h1>Ideas compartidas</h1><p class="sub">Claude propone, tú reaccionas, y las siguientes ideas aprenden de lo que te gusta.</p></div>
+  m.innerHTML=`<div class="view"><div class="top"><div><h1>Ideas compartidas</h1><p class="sub">La Sede propone, tú reaccionas, y las siguientes ideas aprenden de lo que te gusta.</p></div>
    <button class="btn ghost" onclick="obsidian('Wiki/Ideas compartidas.md')">${ico("obs")}Obsidian</button></div>
-   <div class="card"><b>Lo que Claude ha aprendido</b>${I.aprendido.map(a=>`<div class="small muted" style="margin-top:6px">${inl(a)}</div>`).join("")}</div>
-   <h2>Ideas de Claude</h2><div class="grid">${I.claude.slice().reverse().filter(x=>!x.opinion).map(x=>`<div class="card idea"><div class="row" style="justify-content:space-between"><span class="small muted">${esc(x.fecha)} · ${x.n}</span>${x.opinion?`<span class="chip ac">${esc(x.opinion.slice(0,30))}</span>`:`<span class="chip">Sin opinión</span>`}</div>
+   <div class="card"><b>Lo aprendido de tus reacciones</b>${I.aprendido.map(a=>`<div class="small muted" style="margin-top:6px">${inl(a)}</div>`).join("")}</div>
+   <h2>Ideas de la Sede</h2><div class="grid">${I.claude.slice().reverse().filter(x=>!x.opinion).map(x=>`<div class="card idea"><div class="row" style="justify-content:space-between"><span class="small muted">${esc(x.fecha)} · ${x.n}</span>${x.opinion?`<span class="chip ac">${esc(x.opinion.slice(0,30))}</span>`:`<span class="chip">Sin opinión</span>`}</div>
     <h4>${inl(x.titulo)}</h4><p>${inl(x.texto.replace(/^[,.:;\s]+/,""))}</p>
     <div class="reac">${R.map(([e,l])=>`<button class="rb ${x.opinion.startsWith(e)?"on":""}" data-f="${esc(x.fecha)}" data-n="${x.n}" data-t="${esc(x.titulo)}" data-r="${e}">${e} ${l}</button>`).join("")}<button class="rb" data-f="${esc(x.fecha)}" data-n="${x.n}" data-t="${esc(x.titulo)}" data-r="">Comentar…</button></div></div>`).join("")}</div>
    ${I.claude.some(x=>x.opinion)?`<details style="margin-top:18px"><summary class="small muted" style="cursor:pointer">Ya reaccionadas (${I.claude.filter(x=>x.opinion).length}) · no vuelven a salir</summary>${I.claude.slice().reverse().filter(x=>x.opinion).map(x=>`<div class="small" style="padding:8px 0;border-top:1px solid var(--line)">${esc(x.opinion.slice(0,40))} · <b>${inl(x.titulo)}</b></div>`).join("")}</details>`:""}
@@ -593,7 +584,7 @@ function campoMotor(id){
   return `<select class="f" id="${id}" aria-label="Asistente" style="width:auto;padding:6px 10px">
     <option value="openrouter">Tarea pequeña · OpenRouter gratuito</option>
     <option value="traspaso">Tarea compleja · Guardar para revisión</option>
-    ${asistentes.map(([motor,m])=>`<option value="${motor}" ${m.estado==="sin instalar"?"disabled":""}>${esc(m.nombre)} · Elegir explícitamente</option>`).join("")}
+    ${asistentes.map(([motor,m])=>`<option value="${motor}" ${m.estado==="sin instalar"?"disabled":"selected"}>${esc(m.nombre)}</option>`).join("")}
   </select><a class="small" href="#conexiones">Ver conexiones</a>`;
 }
 function controlesEncargo(id){
@@ -729,7 +720,7 @@ async function conexiones(m, recargar=false){
     S.motores=c.motores;
     const tarjeta=(nombre,detalle)=>`<div class="card"><b>${esc(nombre)}</b><p class="small muted">${esc(detalle)}</p></div>`;
     m.innerHTML=`<div class="view"><div class="top"><div><h1>Conexiones</h1><p class="sub">El Mac ejecuta los encargos y guarda los resultados en el Cerebro.</p></div><button class="btn ghost" id="actualizarConexiones">Comprobar ahora</button></div>
-      <h2>Asistentes</h2><div class="grid">${Object.entries(c.motores).map(([id,m])=>tarjeta(m.nombre,m.estado==="sin sesión"? (id==="claude"?"Inicia Claude Code en el Mac y usa /login.":"Inicia sesión en Codex en el Mac.") : m.estado)).join("")}</div>
+      <h2>Asistentes</h2><div class="grid">${Object.entries(c.motores).map(([id,m])=>tarjeta(m.nombre,m.estado==="sin sesión"? "Inicia sesión en Codex en el Mac." : m.estado)).join("")}</div>
       <section id="equipoRouter"><p class="muted">Consultando el catálogo gratuito…</p></section>
       <h2>Cerebro</h2><div class="grid">${tarjeta("Obsidian",c.obsidian?"Carpeta disponible en el Mac":"Carpeta no encontrada")}${tarjeta("Graphify",c.graphify?"Mapa disponible":"Mapa no encontrado")}</div>
       <h2>Desde el PC</h2><div class="card"><p class="small">Deja Makoy abierto en el Mac. Usa el enlace privado de acceso de Makoy la primera vez y guarda Sede como favorito.</p>
@@ -794,7 +785,7 @@ function grafo(m){
   <button class="btn ghost" onclick="obsidian('INDICE.md')">${ico("obs")}Abrir el Vault</button></div><iframe class="g" src="/api/sede/grafo" title="Grafo de Graphify"></iframe></div>`;
 }
 async function refrescar(aviso=true){if(await cargar()){ruta();if(aviso)toast("Actualizado")}}
-ruta();setInterval(()=>{if(!location.hash.startsWith("#negocio")&&!$("#ov").classList.contains("on")&&document.visibilityState==="visible"&&!document.activeElement?.matches("input,textarea,select"))refrescar(false)},60000);
+ruta();setInterval(()=>{if(!location.hash.startsWith("#empleo/")&&!$("#ov").classList.contains("on")&&document.visibilityState==="visible"&&!document.activeElement?.matches("input,textarea,select"))refrescar(false)},60000);
 </script>
 <script defer src="/enlaces.js"></script>
 </body>

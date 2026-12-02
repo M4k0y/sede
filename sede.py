@@ -4,7 +4,7 @@ Todo vive en los .md del Vault (la fuente de verdad sigue siendo Obsidian); esto
 - Tableros de cada departamento (Sede/*.md): secciones «En curso», «Por hacer», «Hecho».
 - Ideas compartidas (Wiki/Ideas compartidas.md): reacciones 👍 👎 🔥 y añadir ideas propias.
 - Propuestas del ecosistema (Sede/Propuestas.md): seguimiento y acciones sobre cada mejora.
-- Encargos: lanza un trabajador con `claude -p --agent <trabajador>` en segundo plano dentro del Vault.
+- Encargos: lanza un trabajador con Codex u OpenRouter en segundo plano dentro del Vault.
 Solo administrador (como /api/mac).
 """
 import fcntl
@@ -46,9 +46,6 @@ ENCARGOS = DATA / "encargos.json"
 SECCIONES = ("En curso", "Por hacer", "Hecho")
 TRABAJADORES = ("empleo", "estudio", "agencia", "casa", "contenido", "ocio", "archivista",
                 "organizador", "memoria", "ideas-dinero", "devhub-analista", "devhub-constructor")
-# Herramientas que puede usar un trabajador lanzado desde el panel (sin shell libre)
-HERRAMIENTAS = ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch",
-                "Bash(graphify query:*)", "Bash(ls:*)", "Bash(date:*)", "Bash(wc:*)"]
 def _binario(nombre):
     candidatos = (Path.home() / ".local/bin" / nombre, Path("/opt/homebrew/bin") / nombre)
     return next((str(p) for p in candidatos if os.access(p, os.X_OK)), shutil.which(nombre))
@@ -74,10 +71,10 @@ def _motor(nombre, refrescar=False):
         binario = _binario(nombre)
         estado = "sin instalar"
         if binario:
-            args = ["login", "status"] if nombre == "codex" else ["auth", "status"]
+            args = ["login", "status"]
             try:
                 r = subprocess.run([binario, *args], capture_output=True, text=True, timeout=4)
-                conectado = r.returncode == 0 if nombre == "codex" else json.loads(r.stdout)["loggedIn"]
+                conectado = r.returncode == 0
                 estado = "listo" if conectado else "sin sesión"
             except (OSError, ValueError, KeyError, subprocess.SubprocessError):
                 estado = "sin verificar"
@@ -90,10 +87,8 @@ def _motores_estado():
     motores = {}
     llave = router.clave(DATA)
     motores["openrouter"] = {"nombre": MOTORES["openrouter"], "estado": "listo" if llave else "sin clave"}
-    for nombre in ("codex", "claude"):
-        # Esta vista es pasiva: los binarios solo se consultan al elegirlos explícitamente.
-        estado = "sin verificar" if _binario(nombre) else "sin instalar"
-        motores[nombre] = {"nombre": MOTORES[nombre], "estado": estado}
+    estado = "sin verificar" if _binario("codex") else "sin instalar"
+    motores["codex"] = {"nombre": MOTORES["codex"], "estado": estado}
     return motores
 
 
@@ -594,7 +589,7 @@ def _cola_devhub_paso():
         hechas = set(registro["hechas"])
         it = next((i for i in items if isinstance(i, dict) and isinstance(i.get("id"), (str, int))
                    and i["id"] and i["id"] not in hechas), None)
-        binario = _binario("claude")
+        binario = _binario("codex")
         if it is None or not binario:
             return
         enc = _actualizar_encargos()
@@ -610,9 +605,9 @@ def _cola_devhub_paso():
                  + json.dumps(datos, ensure_ascii=False))
         eid = uuid.uuid4().hex[:10]
         log = DATA / f"{eid}.log"
-        cmd = [binario, "-p", orden, "--output-format", "json", "--tools", "",
-               "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
-               "--setting-sources", "", "--disable-slash-commands"]
+        cmd = [binario, "-a", "never", "exec", "--json", "--skip-git-repo-check",
+               "--ephemeral", "--ignore-user-config", "-s", "read-only", "--disable", "shell_tool",
+               "--disable", "unified_exec", "--disable", "apps", "-c", 'web_search="disabled"', orden]
         entorno = os.environ | {"PATH": f"{Path.home()}/.local/bin:/opt/homebrew/bin:" + os.environ.get("PATH", "")}
         entorno.pop("OPENROUTER_API_KEY", None)
         reserva = registro | {"hechas": [*registro["hechas"], it["id"]], "lanzadas": registro["lanzadas"] + 1}
@@ -625,7 +620,7 @@ def _cola_devhub_paso():
                 _write(COLA_HECHA, json.dumps(registro))
                 raise
         _procs[eid] = p
-        e = {"id": eid, "motor": "claude", "trabajador": trab, "texto": orden, "estado": "en marcha", "pid": p.pid,
+        e = {"id": eid, "motor": "codex", "trabajador": trab, "texto": orden, "estado": "en marcha", "pid": p.pid,
              "t": time.time(), "inicio": datetime.now().strftime("%d-%m %H:%M"), "devhub": True}
         _write(ENCARGOS, json.dumps((enc + [e])[-100:], ensure_ascii=False, indent=1))
 
@@ -906,8 +901,8 @@ def register(app, lan_ip, tailscale_ip):
             orden = "Organiza esta idea: añádela a «Por hacer» del tablero adecuado con 2-4 pasos concretos y fecha"
         if orden:
             try:
-                encargo(EncargoIn(motor="claude", trabajador="organizador", texto=f"{orden}. No envíes, compres ni publiques nada. Idea: {texto_idea}"), request)
-                encargo(EncargoIn(motor="claude", trabajador="ideas-dinero", texto=(
+                encargo(EncargoIn(motor="codex", trabajador="organizador", texto=f"{orden}. No envíes, compres ni publiques nada. Idea: {texto_idea}"), request)
+                encargo(EncargoIn(motor="codex", trabajador="ideas-dinero", texto=(
                     "A Álvaro le ha gustado esta idea: " + texto_idea + ". Aprende de ello: añade UNA línea nueva a «Lo que Claude ha aprendido de tus reacciones» "
                     "en Wiki/Ideas compartidas.md y añade 3 ideas NUEVAS, distintas y no repetidas, inspiradas en lo que le gusta, bajo la fecha de hoy "
                     "en «Ideas de Claude» (formato: `N. **Título.** texto — estado: nueva · tu opinión: `, continuando la numeración). "
@@ -937,6 +932,8 @@ def register(app, lan_ip, tailscale_ip):
     @app.post("/api/sede/encargo")
     def encargo(body: EncargoIn, request: Request):
         _admin(request)
+        if body.motor == "claude":
+            raise HTTPException(410, "Claude Code está retirado. Usa ChatGPT (Codex).")
         if body.motor == "openrouter":
             return _lanzar_router(body.trabajador, body.texto.strip(), revisar=body.revisar,
                                   aprobado=body.contexto_aprobado)
@@ -955,13 +952,8 @@ def register(app, lan_ip, tailscale_ip):
                 raise HTTPException(429, "Ya hay 3 encargos en marcha; espera a que acabe alguno")
             eid = uuid.uuid4().hex[:10]
             log = DATA / f"{eid}.log"
-            if body.motor == "codex":
-                guia = Path.home() / ".claude/agents" / f"{body.trabajador}.md"
-                cmd = [binario, "-a", "never", "exec", "--json", "--skip-git-repo-check", "-s", "workspace-write",
-                       f"Eres el trabajador «{body.trabajador}» de la Sede. Sigue AGENTS.md y tu guía {guia}.\n\nEncargo: {t}"]
-            else:
-                cmd = [binario, "-p", t, "--agent", body.trabajador, "--output-format", "json",
-                       "--permission-mode", "acceptEdits", "--allowedTools", *HERRAMIENTAS]
+            cmd = [binario, "-a", "never", "exec", "--json", "--skip-git-repo-check", "-s", "workspace-write",
+                   f"Eres el trabajador «{body.trabajador}» de la Sede. Sigue AGENTS.md del Vault.\n\nEncargo: {t}"]
             entorno = os.environ | {
                 "PATH": f"{Path.home()}/.local/bin:/opt/homebrew/bin:" + os.environ.get("PATH", "")
             }
