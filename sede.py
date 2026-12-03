@@ -1052,6 +1052,14 @@ def register(app, lan_ip, tailscale_ip):
             _write(ENCARGOS, json.dumps(enc[-100:], ensure_ascii=False, indent=1))
         return e
 
+    @app.get("/api/sede/encargos")
+    def historial_encargos(request: Request):
+        _admin(request)
+        with _lock:
+            return [{"id": e["id"], "trabajador": e.get("trabajador", "Sede"),
+                     "estado": e["estado"], "t": e["t"], "fin": e.get("fin")}
+                    for e in reversed(_actualizar_encargos())]
+
     @app.get("/api/sede/encargo/{eid}")
     def ver_encargo(eid: str, request: Request):
         _admin(request)
