@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         window.title = "Sede"; window.titlebarAppearsTransparent = true
         window.minSize = NSSize(width: 390, height: 600)
         window.contentView = web; window.center(); window.setFrameAutosaveName("Sede")
+        NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         startServerIfNeeded { self.web.load(URLRequest(url: url)) }
     }
@@ -63,7 +64,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     // La ventana se puede cerrar sin cortar el servicio ni perder el acceso a iCloud.
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { false }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows { window.makeKeyAndOrderFront(nil) }
+        sender.activate(ignoringOtherApps: true)
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
         startServerIfNeeded { self.web.reload() }
         return true
     }
@@ -166,6 +169,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
-app.setActivationPolicy(.regular)
-app.activate(ignoringOtherApps: true)
+app.setActivationPolicy(.accessory)
 app.run()

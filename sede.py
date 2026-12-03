@@ -335,6 +335,7 @@ class EncargoIn(BaseModel):
     motor: Literal["codex", "claude", "openrouter"] = "openrouter"
     contexto_aprobado: bool = False
     revisar: bool = False
+    solo_lectura: bool = False
 
 
 class PruebaRouterIn(BaseModel):
@@ -752,6 +753,81 @@ def register(app, lan_ip, tailscale_ip):
                 "bandeja": len([f for f in bandeja.iterdir() if f.is_file() and not f.name.startswith((".", "_"))]) if bandeja.is_dir() else 0,
                 "motores": _motores_estado(), "trabajadores": TRABAJADORES}
 
+    @app.get("/api/sede/trabajadores")
+    def trabajadores(request: Request):
+        _admin(request)
+        return {"trabajadores": TRABAJADORES}
+
+    @app.get("/api/sede/foco")
+    def foco(request: Request):
+        _admin(request)
+        direccion = _secciones(_nota("Dirección").read_text(encoding="utf-8"))
+        prioridad = next(iter(_items(direccion.get("Foco de la semana", []))), None)
+        memoria = Path.home() / ".claude/projects/-Users-alvaroguevara-Makoy/memory/estado-actual.md"
+        try:
+            activos = _secciones(memoria.read_text(encoding="utf-8").replace(
+                "**Proyectos activos**", "## Proyectos activos")
+                .replace("**Decisiones confirmadas**", "## Decisiones confirmadas"))
+            contexto = _items(activos.get("Proyectos activos", []))
+        except OSError:
+            contexto = []
+        empleo = "empleo" in (prioridad or "").casefold() or (
+            not prioridad and any("empleo" in item.casefold() for item in contexto)
+        )
+        nombres = ("Departamento de Empleo", "Dirección") if empleo else ("Dirección",)
+        paso = None
+        for nombre in nombres:
+            try:
+                sec = direccion if nombre == "Dirección" else _secciones(_nota(nombre).read_text(encoding="utf-8"))
+            except HTTPException as exc:
+                if exc.status_code != 404:
+                    raise
+                continue
+            pendiente = next((t for t in _items(sec.get("Por hacer", [])) if not t.startswith(("[x]", "[X]", "("))), None)
+            if pendiente:
+                paso = {"departamento": nombre, "texto": pendiente, "desde": "Por hacer"}
+                break
+        return {"prioridad": prioridad or next(iter(contexto), None), "paso": paso}
+
+    @app.get("/api/sede/cerebro")
+    def cerebro_fichas(request: Request):
+        _admin(request)
+        if not VAULT.is_dir():
+            raise HTTPException(503, "No encuentro el Vault de Cerebro")
+        fichas = []
+        for carpeta in ("Raw", "Fuentes"):
+            for p in (VAULT / carpeta).glob("*/ficha.md"):
+                if not p.resolve().is_relative_to(VAULT.resolve()) or not p.is_file():
+                    continue
+                try:
+                    fichas.append((p.stat().st_mtime, p))
+                except OSError:
+                    continue
+        recientes = []
+        for fecha, p in sorted(fichas, reverse=True)[:6]:
+            try:
+                with p.open(encoding="utf-8") as ficha:
+                    titulo = next((line[2:].strip() for _, line in zip(range(30), ficha)
+                                   if line.startswith("# ")), p.parent.name)
+            except (OSError, UnicodeError):
+                titulo = p.parent.name
+            recientes.append({"nombre": titulo, "ruta": str(p.relative_to(VAULT)), "fecha": int(fecha)})
+        return {"fichas": recientes}
+
+    @app.post("/api/sede/cerebro")
+    def cerebro_capturar(body: IdeaIn, request: Request):
+        _admin(request)
+        texto = body.texto.strip()
+        if not 1 <= len(texto) <= 4000 or "\x00" in texto:
+            raise HTTPException(400, "Escribe una idea o enlace de hasta 4000 caracteres")
+        if not VAULT.is_dir():
+            raise HTTPException(503, "No encuentro el Vault de Cerebro")
+        bandeja = VAULT / "Bandeja"
+        bandeja.mkdir(exist_ok=True)
+        ruta = bandeja / f"studio-{uuid.uuid4().hex}.txt"
+        escribir_atomico(ruta, texto + "\n")
+        return {"ruta": str(ruta.relative_to(VAULT))}
+
     @app.get("/api/sede/dpto/{nombre}")
     def dpto(nombre: str, request: Request):
         _admin(request)
@@ -763,6 +839,18 @@ def register(app, lan_ip, tailscale_ip):
         guardar_item(nombre, body)
         return _dpto(nombre)
 
+    def insertar_item(lineas, seccion, texto):
+        i = next((k for k, l in enumerate(lineas) if l.strip() == f"## {seccion}"), None)
+        if i is None:
+            lineas += ["", f"## {seccion}"]
+            i = len(lineas) - 1
+        j = i + 1
+        while j < len(lineas) and lineas[j].startswith("- "):
+            j += 1
+        if seccion == "Hecho":
+            texto = f"{datetime.now():%d-%m-%Y} {texto}"
+        lineas.insert(j, f"- {texto}")
+
     def guardar_item(nombre, body, *, sin_duplicar=False):
         texto = " ".join(body.texto.split())[:300]
         if body.seccion not in SECCIONES or not texto:
@@ -772,16 +860,7 @@ def register(app, lan_ip, tailscale_ip):
             lineas = p.read_text(encoding="utf-8").split("\n")
             if sin_duplicar and texto in _items(_secciones("\n".join(lineas)).get(body.seccion, [])):
                 return
-            i = next((k for k, l in enumerate(lineas) if l.strip() == f"## {body.seccion}"), None)
-            if i is None:
-                lineas += ["", f"## {body.seccion}"]
-                i = len(lineas) - 1
-            j = i + 1
-            while j < len(lineas) and lineas[j].startswith("- "):
-                j += 1
-            if body.seccion == "Hecho":
-                texto = f"{datetime.now():%d-%m-%Y} {texto}"
-            lineas.insert(j, f"- {texto}")
+            insertar_item(lineas, body.seccion, texto)
             _write(p, "\n".join(lineas))
 
     @app.get("/api/sede/propuestas")
@@ -850,10 +929,12 @@ def register(app, lan_ip, tailscale_ip):
                     break
             if not quitada:
                 raise HTTPException(409, "Esa tarea ya no está; recarga")
+            if body.hasta:
+                limpio = re.sub(r"^\d{2}-\d{2}-\d{4} ", "", body.texto)
+                if body.hasta == "Hecho":
+                    limpio = re.sub(r"^\[ \] ", "", limpio)
+                insertar_item(lineas, body.hasta, limpio)
             _write(p, "\n".join(lineas))
-        if body.hasta:
-            limpio = re.sub(r"^\d{2}-\d{2}-\d{4} ", "", body.texto)
-            return item(nombre, ItemIn(seccion=body.hasta, texto=limpio), request)
         return _dpto(nombre)
 
     @app.get("/api/sede/nota")
@@ -952,7 +1033,7 @@ def register(app, lan_ip, tailscale_ip):
                 raise HTTPException(429, "Ya hay 3 encargos en marcha; espera a que acabe alguno")
             eid = uuid.uuid4().hex[:10]
             log = DATA / f"{eid}.log"
-            cmd = [binario, "-a", "never", "exec", "--json", "--skip-git-repo-check", "-s", "workspace-write",
+            cmd = [binario, "-a", "never", "exec", "--json", "--skip-git-repo-check", "-s", "read-only" if body.solo_lectura else "workspace-write",
                    f"Eres el trabajador «{body.trabajador}» de la Sede. Sigue AGENTS.md del Vault.\n\nEncargo: {t}"]
             entorno = os.environ | {
                 "PATH": f"{Path.home()}/.local/bin:/opt/homebrew/bin:" + os.environ.get("PATH", "")
