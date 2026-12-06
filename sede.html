@@ -385,10 +385,21 @@ async function ecosistema(panel){
     estado.textContent="No se pudo consultar el ecosistema.";
   }
 }
+// Al ocultar la página se aplaza la consulta hasta volver a verla.
+function sondeoVisible(consultar,ms){
+  return setTimeout(()=>{
+    if(document.visibilityState==="hidden")document.addEventListener("visibilitychange",consultar,{once:true});
+    else consultar();
+  },ms);
+}
 // Barras de progreso de ChatGPT, Claude e IAs gratuitas (de /api/actividad); se refrescan mientras la tarjeta esté en pantalla
 async function barras(panel){
   const caja=panel.querySelector("[data-barras]");
   if(!caja||!document.body.contains(caja))return;
+  if(document.visibilityState==="hidden"){
+    document.addEventListener("visibilitychange",()=>barras(panel),{once:true});
+    return;
+  }
   const t=s=>s>=3600?`${Math.floor(s/3600)} h ${Math.round(s%3600/60)} min`:s>=60?`${Math.round(s/60)} min`:`${Math.round(s)} s`;
   const barra=(nombre,pct,extra)=>`<div style="margin:10px 0 2px"><div class="panel-row" style="padding:0"><span>${esc(nombre)}</span><strong>${Math.round(pct)}%</strong></div>
     <div style="height:6px;border-radius:3px;background:rgba(127,127,127,.2);overflow:hidden"><div style="height:100%;width:${Math.max(2,Math.min(100,pct))}%;background:currentColor;opacity:.85;transition:width .6s"></div></div>
@@ -400,7 +411,7 @@ async function barras(panel){
       +(filas.join("")||`<small style="opacity:.6">Nada en marcha.</small>`)
       +`<div class="panel-row"><a href="/actividad">Ver Actividad y mandar órdenes →</a></div>`;
   }catch(e){caja.innerHTML=`<small style="opacity:.6">Actividad no disponible.</small>`;}
-  setTimeout(()=>barras(panel),4000);
+  if(document.body.contains(caja))sondeoVisible(()=>barras(panel),4000);
 }
 function resumen(m){
   const departamentos=S.departamentos;
@@ -745,19 +756,20 @@ async function verEnc(id){
   const version=modalVersion;
   const url="/api/sede/encargo/"+encodeURIComponent(id);
   const consultar=async(ultimo=null)=>{
+    if(version!==modalVersion)return;
     try{
       const e=await api(url);
       if(version!==modalVersion)return;
       const estado=JSON.stringify(e);
       if(estado!==ultimo)pinta(e,true);
-      if(e.estado==="en marcha")encargoPoll=setTimeout(()=>consultar(estado),3000);
+      if(e.estado==="en marcha")encargoPoll=sondeoVisible(()=>consultar(estado),3000);
       else if(ultimo!==null)refrescar(false);
     }catch(error){
       if(version!==modalVersion)return;
       if(ultimo===null)sedeModal("Encargo",`<p role="alert">${esc(error.message)}</p>`,"",true);
       else{
         toast(error.message);
-        encargoPoll=setTimeout(()=>consultar(ultimo),10000);
+        encargoPoll=sondeoVisible(()=>consultar(ultimo),10000);
       }
     }
   };

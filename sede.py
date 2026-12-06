@@ -247,14 +247,24 @@ def _estado_encargo(e):
     p = _procs.get(e["id"])
     salido = p is not None and p.poll() is not None
     log = DATA / f"{e['id']}.log"
-    texto = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
-    m = re.search(r"__FIN (\d+)\s*$", texto)
+    try:
+        with log.open("rb") as f:
+            tamano = f.seek(0, os.SEEK_END)
+            f.seek(max(0, tamano - 8192))
+            cola = f.read(8192).decode("utf-8", errors="replace")
+            # Si el espacio final ocupa casi toda la cola, el marcador pudo quedar cortado.
+            if tamano > 8192 and len(cola.rstrip()) < 32:
+                f.seek(0)
+                cola = f.read().decode("utf-8", errors="replace")
+    except FileNotFoundError:
+        cola = ""
+    m = re.search(r"__FIN (\d+)\s*$", cola)
     if salido:
         _procs.pop(e["id"], None)
     if m:
         e["estado"] = "hecho" if m.group(1) == "0" else "error"
         e["fin"] = e.get("fin") or datetime.now().strftime("%d-%m %H:%M")
-        e.update(_leer_salida(texto)[1])
+        e.update(_leer_salida(log.read_text(encoding="utf-8", errors="replace"))[1])
     elif salido:
         e["estado"] = "error"
     elif e.get("motor") == "openrouter":
@@ -1068,8 +1078,9 @@ def register(app, lan_ip, tailscale_ip):
             if not e:
                 raise HTTPException(404, "No existe ese encargo")
         log = DATA / f"{eid}.log"
-        texto = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
-        salida, meta = _leer_salida(texto) if e.get("estado") != "en marcha" else ("", {})
+        salida, meta = "", {}
+        if e.get("estado") != "en marcha" and log.exists():
+            salida, meta = _leer_salida(log.read_text(encoding="utf-8", errors="replace"))
         return e | meta | {"salida": salida[-20_000:]}
 
     @app.post("/api/sede/encargo/{eid}/parar")
