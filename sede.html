@@ -483,7 +483,7 @@ function resumen(m){
   ecosistema(m.querySelector("#ecosistema"));
 }
 const fmtk=n=>n>=1e6?(n/1e6).toFixed(1).replace(".",",")+" M":n>=1e3?Math.round(n/1e3)+" k":String(n);
-const pill=e=>e.estado==="en marcha"?`<span class="pill run">En marcha</span>`:e.estado==="hecho"?`<span class="pill ok">Hecho</span>`:`<span class="pill err">Error</span>`;
+const pill=e=>e.estado==="en marcha"?`<span class="pill run">En marcha</span>`:e.estado==="en cola"?`<span class="pill">En cola</span>`:e.estado==="hecho"?`<span class="pill ok">Hecho</span>`:`<span class="pill err">Error</span>`;
 const tarjEnc=e=>`<div class="card click" onclick="verEnc('${e.id}')"><div class="row" style="justify-content:space-between"><span class="chip ac">${esc(e.trabajador)} · ${esc(S.motores[e.motor]?.nombre || "Claude Code")}</span>${pill(e)}</div><p class="small" style="margin:10px 0 6px">${esc(e.texto.length>140?e.texto.slice(0,140)+"…":e.texto)}</p><span class="small muted">${esc(e.inicio)}${e.fin?" → "+esc(e.fin):""}${e.tokens?" · "+fmtk(e.tokens)+" tokens":""}</span></div>`;
 async function dpto(m,n){
   let d;try{d=await api("/api/sede/dpto/"+encodeURIComponent(n))}catch(e){m.innerHTML=`<div class="card">${esc(e.message)}</div>`;return}
@@ -750,8 +750,8 @@ function encargos(m){
   prepararEncargo("nm","nb","ntx",()=>$("#nt").value);
 }
 async function verEnc(id){
-  const pinta=(e,actualizar=false)=>{sedeModal(`${e.trabajador} · ${e.inicio}`,`<p class="small muted" style="margin-top:0">${esc(e.texto)}</p>${e.aviso?`<p class="small muted">${esc(e.aviso)}</p>`:""}${e.revisor?`<p class="small muted">Revisión: ${esc(e.revisor)}</p>`:""}${e.salida?(e.motor==="openrouter"?`<pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(e.salida)}</pre>`:md(e.salida)):`<p class="muted">${e.estado==="en marcha"?"Trabajando…":"Sin resultado disponible."}</p>`}`,
-    pill(e)+(e.ruta_borrador?` <button type="button" class="ib" data-wiki-nota="${esc(e.ruta_borrador)}">Abrir nota</button>`:"")+(e.tokens?` <span class="chip">${fmtk(e.tokens)} tokens · ${e.turnos||"?"} pasos</span>`:"")+(e.estado==="en marcha"&&e.motor!=="openrouter"?` <button class="ib" onclick="pararEnc('${e.id}')">Parar</button>`:""),actualizar)};
+  const pinta=(e,actualizar=false)=>{sedeModal(`${e.trabajador} · ${e.inicio||("en cola desde "+e.encolado)}`,`<p class="small muted" style="margin-top:0">${esc(e.texto)}</p>${e.aviso?`<p class="small muted">${esc(e.aviso)}</p>`:""}${e.revisor?`<p class="small muted">Revisión: ${esc(e.revisor)}</p>`:""}${e.salida?(e.motor==="openrouter"?`<pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(e.salida)}</pre>`:md(e.salida)):`<p class="muted">${e.estado==="en marcha"?"Trabajando…":"Sin resultado disponible."}</p>`}`,
+    pill(e)+(e.ruta_borrador?` <button type="button" class="ib" data-wiki-nota="${esc(e.ruta_borrador)}">Abrir nota</button>`:"")+(e.tokens?` <span class="chip">${fmtk(e.tokens)} tokens · ${e.turnos||"?"} pasos</span>`:"")+((e.estado==="en marcha"||e.estado==="en cola")&&e.motor!=="openrouter"?` <button class="ib" onclick="pararEnc('${e.id}')">${e.estado==="en cola"?"Quitar de la cola":"Parar"}</button>`:""),actualizar)};
   sedeModal("Encargo",'<p class="muted" role="status">Cargando encargo…</p>');
   const version=modalVersion;
   const url="/api/sede/encargo/"+encodeURIComponent(id);
@@ -762,7 +762,7 @@ async function verEnc(id){
       if(version!==modalVersion)return;
       const estado=JSON.stringify(e);
       if(estado!==ultimo)pinta(e,true);
-      if(e.estado==="en marcha")encargoPoll=sondeoVisible(()=>consultar(estado),3000);
+      if(e.estado==="en marcha"||e.estado==="en cola")encargoPoll=sondeoVisible(()=>consultar(estado),3000);
       else if(ultimo!==null)refrescar(false);
     }catch(error){
       if(version!==modalVersion)return;

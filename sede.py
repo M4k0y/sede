@@ -242,7 +242,7 @@ def _leer_salida(texto):
 
 
 def _estado_encargo(e):
-    if e.get("estado") in ("hecho", "error"):
+    if e.get("estado") in ("hecho", "error", "en cola"):
         return e
     p = _procs.get(e["id"])
     salido = p is not None and p.poll() is not None
@@ -305,11 +305,48 @@ def _actualizar_encargos():
                     e["aviso"] = "El resultado quedó en el historial sin copia en el Vault."
                     _log.exception("No se pudo guardar el borrador de Dev Hub")
             terminados.append(e)
-    if terminados:
+    arrancados = _arrancar_cola(enc)
+    if terminados or arrancados:
         _write(ENCARGOS, json.dumps(enc, ensure_ascii=False, indent=1))
         for e in terminados:
             registrar("Encargo", f"{e['trabajador']} · {e['id']} · {e['estado']}")
     return enc
+
+
+MAX_EN_MARCHA = 3
+
+
+def _arrancar_cola(enc):
+    """Con _lock adquirido: lanza los encargos en cola (los más antiguos primero) mientras haya hueco."""
+    arrancados = 0
+    for e in enc:
+        if sum(x.get("estado") == "en marcha" for x in enc) >= MAX_EN_MARCHA:
+            break
+        if e.get("estado") != "en cola":
+            continue
+        binario = _binario(e.get("motor", "codex"))
+        if not binario:
+            continue  # sigue en cola hasta que el motor vuelva a estar disponible
+        _arrancar_codex(e, binario)
+        arrancados += 1
+    return arrancados
+
+
+def _arrancar_codex(e, binario):
+    log = DATA / f"{e['id']}.log"
+    cmd = [binario, "-a", "never", "exec", "--json", "--skip-git-repo-check", "-s",
+           "read-only" if e.get("solo_lectura") else "workspace-write",
+           f"Eres el trabajador «{e['trabajador']}» de la Sede. Sigue AGENTS.md del Vault.\n\nEncargo: {e['texto']}"]
+    entorno = os.environ | {"PATH": f"{Path.home()}/.local/bin:/opt/homebrew/bin:" + os.environ.get("PATH", "")}
+    entorno.pop("OPENROUTER_API_KEY", None)
+    DATA.mkdir(parents=True, exist_ok=True)
+    with log.open("w") as out:
+        # «sh -c '"$@"…'» pasa el texto como argumento, sin interpretarlo; al final apunta el código de salida
+        p = subprocess.Popen(["/bin/sh", "-c", '"$@"; echo "\n__FIN $?"', "sh", *cmd], cwd=VAULT,
+                             stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                             start_new_session=True, env=entorno)
+    _procs[e["id"]] = p
+    e.update(estado="en marcha", pid=p.pid, t=time.time(), inicio=datetime.now().strftime("%d-%m %H:%M"))
 
 
 class ItemIn(BaseModel):
@@ -1039,27 +1076,20 @@ def register(app, lan_ip, tailscale_ip):
         if not binario or motor["estado"] != "listo":
             raise HTTPException(503, f'{motor["nombre"]}: {motor["estado"]} en el Mac')
         with _lock:
-            if sum(e.get("estado") == "en marcha" for e in _actualizar_encargos()) >= 3:
-                raise HTTPException(429, "Ya hay 3 encargos en marcha; espera a que acabe alguno")
-            eid = uuid.uuid4().hex[:10]
-            log = DATA / f"{eid}.log"
-            cmd = [binario, "-a", "never", "exec", "--json", "--skip-git-repo-check", "-s", "read-only" if body.solo_lectura else "workspace-write",
-                   f"Eres el trabajador «{body.trabajador}» de la Sede. Sigue AGENTS.md del Vault.\n\nEncargo: {t}"]
-            entorno = os.environ | {
-                "PATH": f"{Path.home()}/.local/bin:/opt/homebrew/bin:" + os.environ.get("PATH", "")
-            }
-            entorno.pop("OPENROUTER_API_KEY", None)
-            with log.open("w") as out:
-                # «sh -c '"$@"…'» pasa el texto como argumento, sin interpretarlo; al final apunta el código de salida
-                p = subprocess.Popen(["/bin/sh", "-c", '"$@"; echo "\n__FIN $?"', "sh", *cmd], cwd=VAULT,
-                                     stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                     start_new_session=True, env=entorno)
-            _procs[eid] = p
-            e = {"id": eid, "motor": body.motor, "trabajador": body.trabajador, "texto": t, "estado": "en marcha", "pid": p.pid,
-                 "t": time.time(), "inicio": datetime.now().strftime("%d-%m %H:%M")}
-            enc = _encargos() + [e]
+            enc = _actualizar_encargos()
+            if sum(x.get("estado") == "en cola" for x in enc) >= 20:
+                raise HTTPException(429, "Ya hay 20 encargos en cola; espera a que avancen")
+            e = {"id": uuid.uuid4().hex[:10], "motor": body.motor, "trabajador": body.trabajador, "texto": t,
+                 "solo_lectura": body.solo_lectura, "estado": "en cola", "t": time.time(),
+                 "encolado": datetime.now().strftime("%d-%m %H:%M")}
+            if sum(x.get("estado") == "en marcha" for x in enc) < MAX_EN_MARCHA:
+                _arrancar_codex(e, binario)
+            enc = enc + [e]
             DATA.mkdir(parents=True, exist_ok=True)
-            _write(ENCARGOS, json.dumps(enc[-100:], ensure_ascii=False, indent=1))
+            # nunca se recorta un encargo vivo o en cola al guardar solo los 100 últimos
+            vivos = [x for x in enc if x.get("estado") in ("en marcha", "en cola")]
+            resto = [x for x in enc if x not in vivos][-max(0, 100 - len(vivos)):]
+            _write(ENCARGOS, json.dumps(sorted(resto + vivos, key=lambda x: x.get("t", 0)), ensure_ascii=False, indent=1))
         return e
 
     @app.get("/api/sede/encargos")
@@ -1086,7 +1116,13 @@ def register(app, lan_ip, tailscale_ip):
     @app.post("/api/sede/encargo/{eid}/parar")
     def parar(eid: str, request: Request):
         _admin(request)
-        e = next((x for x in _encargos() if x["id"] == eid), None)
+        with _lock:
+            enc = _encargos()
+            e = next((x for x in enc if x["id"] == eid), None)
+            if e and e.get("estado") == "en cola":  # quitarlo de la cola: no llega a arrancar
+                e.update(estado="error", fin=datetime.now().strftime("%d-%m %H:%M"), aviso="Quitado de la cola antes de empezar.")
+                _write(ENCARGOS, json.dumps(enc, ensure_ascii=False, indent=1))
+                return {"ok": True}
         if not e or e.get("estado") != "en marcha":
             raise HTTPException(409, "Ese encargo no está en marcha")
         if e.get("motor") == "openrouter":
