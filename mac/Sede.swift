@@ -41,20 +41,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     func startServerIfNeeded(_ done: @escaping () -> Void) {
         serverQueue.async {
             if !self.isUp() {
-                let p = Process()
-                p.executableURL = root.appendingPathComponent(".venv/bin/python")
-                p.arguments = ["-m", "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8765", "--log-level", "warning"]
-                p.currentDirectoryURL = root
-                var env = ProcessInfo.processInfo.environment
-                env["MAKOY_LAN"] = "1"; env["PATH"] = "/opt/homebrew/bin:/usr/bin:/bin:" + (env["PATH"] ?? "")
-                for name in ["OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS"] { env[name] = "1" }
-                p.environment = env
-                let log = home.appendingPathComponent("Documents/Makoy/makoy-app.log")
-                if !FileManager.default.fileExists(atPath: log.path) {
-                    FileManager.default.createFile(atPath: log.path, contents: nil)
-                }
-                if let h = try? FileHandle(forWritingTo: log) { h.seekToEndOfFile(); p.standardOutput = h; p.standardError = h }
-                try? p.run(); self.server = p
+                let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+                // El servidor es del LaunchAgent com.makoy.servidor: nunca arrancar una copia propia (bloquea el puerto).
+                p.arguments = ["kickstart", "gui/\(getuid())/com.makoy.servidor"]; try? p.run(); p.waitUntilExit()
                 for _ in 0..<300 { if self.isUp() { break }; Thread.sleep(forTimeInterval: 0.1) }
             }
             DispatchQueue.main.async(execute: done)
