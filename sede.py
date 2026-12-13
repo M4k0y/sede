@@ -165,7 +165,7 @@ def _ideas():
             claude.append({"fecha": fecha, "n": int(m.group(1)), "titulo": m.group(2),
                            "texto": cuerpo[:est.start()].strip() if est else cuerpo,
                            "estado": est.group(1).strip() if est else "", "opinion": est.group(2).strip() if est else ""})
-    return {"claude": claude, "alvaro": _items(sec.get("Ideas de Álvaro", [])),
+    return {"claude": claude, "alvaro": _items(sec.get("Ideas", [])),
             "aprendido": _items(sec.get("Lo que Claude ha aprendido de tus reacciones", []))}
 
 
@@ -810,7 +810,7 @@ def register(app, lan_ip, tailscale_ip):
         _admin(request)
         direccion = _secciones(_nota("Dirección").read_text(encoding="utf-8"))
         prioridad = next(iter(_items(direccion.get("Foco de la semana", []))), None)
-        memoria = Path.home() / ".claude/projects/-Users-alvaroguevara-Makoy/memory/estado-actual.md"
+        memoria = Path.home() / ".claude/projects" / ("-" + str(Path(__file__).resolve().parent).strip("/").replace("/", "-")) / "memory/estado-actual.md"
         try:
             activos = _secciones(memoria.read_text(encoding="utf-8").replace(
                 "**Proyectos activos**", "## Proyectos activos")
@@ -1024,14 +1024,14 @@ def register(app, lan_ip, tailscale_ip):
         orden = None
         if "🔥" in r:
             orden = ("Ejecuta YA esta idea en lo que puedas hacer tú (deja el resultado en Output/ del departamento) "
-                     "y pon en «En curso» del tablero adecuado los pasos que dependan de Álvaro")
+                     "y pon en «En curso» del tablero adecuado los pasos que dependan del administrador")
         elif "👍" in r:
             orden = "Organiza esta idea: añádela a «Por hacer» del tablero adecuado con 2-4 pasos concretos y fecha"
         if orden:
             try:
                 encargo(EncargoIn(motor="codex", trabajador="organizador", texto=f"{orden}. No envíes, compres ni publiques nada. Idea: {texto_idea}"), request)
                 encargo(EncargoIn(motor="codex", trabajador="ideas-dinero", texto=(
-                    "A Álvaro le ha gustado esta idea: " + texto_idea + ". Aprende de ello: añade UNA línea nueva a «Lo que Claude ha aprendido de tus reacciones» "
+                    "Al administrador le ha gustado esta idea: " + texto_idea + ". Aprende de ello: añade UNA línea nueva a «Lo que Claude ha aprendido de tus reacciones» "
                     "en Wiki/Ideas compartidas.md y añade 3 ideas NUEVAS, distintas y no repetidas, inspiradas en lo que le gusta, bajo la fecha de hoy "
                     "en «Ideas de Claude» (formato: `N. **Título.** texto — estado: nueva · tu opinión: `, continuando la numeración). "
                     "No repitas ideas ya reaccionadas con 👎 ni series descartadas. No envíes, compres ni publiques nada.")), request)
@@ -1047,9 +1047,9 @@ def register(app, lan_ip, tailscale_ip):
             raise HTTPException(400, "Escribe la idea")
         with _lock:
             lineas = IDEAS.read_text(encoding="utf-8").split("\n")
-            i = next((k for k, l in enumerate(lineas) if l.strip() == "## Ideas de Álvaro"), None)
+            i = next((k for k, l in enumerate(lineas) if l.strip() == "## Ideas"), None)
             if i is None:
-                raise HTTPException(500, "Falta la sección «Ideas de Álvaro»")
+                raise HTTPException(500, "Falta la sección «Ideas»")
             j = i + 1
             while j < len(lineas) and lineas[j].startswith("- "):
                 j += 1
