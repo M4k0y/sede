@@ -450,7 +450,7 @@ function resumen(m){
   const actividad=S.encargos.slice(0,4);
   m.innerHTML=`<div class="view">
     <header class="top overview-header">
-      <div><p class="date-label">${fecha[0].toUpperCase()+fecha.slice(1)}</p><h1>${saludo}, Álvaro</h1></div>
+      <div><p class="date-label">${fecha[0].toUpperCase()+fecha.slice(1)}</p><h1>${saludo}</h1></div>
       <div class="header-actions">
         <button class="btn ghost" onclick="refrescar()">${ico("ref")}Actualizar</button>
         <a class="btn" href="#encargos">${ico("send")}Nuevo encargo</a>
