@@ -7,7 +7,6 @@ Todo vive en los .md del Vault (la fuente de verdad sigue siendo Obsidian); esto
 - Encargos: lanza un trabajador con Codex u OpenRouter en segundo plano dentro del Vault.
 Solo administrador (como /api/mac).
 """
-import fcntl
 import json
 import logging
 import os
@@ -21,6 +20,8 @@ import uuid
 from datetime import datetime
 from functools import partial
 from pathlib import Path
+
+from plataforma import es_mac, solo_mac
 from typing import Literal
 from urllib.parse import quote
 
@@ -32,13 +33,15 @@ import descargas
 import juegos
 import mac
 import sede_openrouter as router
-from bloqueo import escribir_atomico
+from bloqueo import cerrojo_archivo, escribir_atomico
 from cerebro import propuestas
 from cerebro.eventos import registrar
 from permisos import exigir_admin
 
 ROOT = Path(__file__).resolve().parent
-VAULT = Path.home() / "Library/Mobile Documents/com~apple~CloudDocs/Makoy/Cerebro"
+from plataforma import raiz_cerebro
+
+VAULT = raiz_cerebro()
 SEDE = VAULT / "Sede"
 IDEAS = VAULT / "Wiki/Ideas compartidas.md"
 DATA = Path.home() / "Documents/Makoy/sede"
@@ -47,6 +50,8 @@ SECCIONES = ("En curso", "Por hacer", "Hecho")
 TRABAJADORES = ("empleo", "estudio", "agencia", "casa", "contenido", "ocio", "archivista",
                 "organizador", "memoria", "ideas-dinero", "devhub-analista", "devhub-constructor")
 def _binario(nombre):
+    if not es_mac():
+        return None
     candidatos = (Path.home() / ".local/bin" / nombre, Path("/opt/homebrew/bin") / nombre)
     return next((str(p) for p in candidatos if os.access(p, os.X_OK)), shutil.which(nombre))
 
@@ -165,7 +170,7 @@ def _ideas():
             claude.append({"fecha": fecha, "n": int(m.group(1)), "titulo": m.group(2),
                            "texto": cuerpo[:est.start()].strip() if est else cuerpo,
                            "estado": est.group(1).strip() if est else "", "opinion": est.group(2).strip() if est else ""})
-    return {"claude": claude, "alvaro": _items(sec.get("Ideas", [])),
+    return {"claude": claude, "alvaro": _items(sec.get("Ideas de Álvaro", [])),
             "aprendido": _items(sec.get("Lo que Claude ha aprendido de tus reacciones", []))}
 
 
@@ -273,7 +278,7 @@ def _estado_encargo(e):
     elif p is None and time.time() - e.get("t", 0) > 5:
         try:
             pid = int(e.get("pid") or 0)
-            if pid <= 0:
+            if pid <= 0 or sys.platform == "win32":
                 raise OSError
             os.kill(pid, 0)
             if time.time() - e.get("t", 0) > 6 * 3600:  # PID reutilizado tras reiniciar: no hay encargo tan largo
@@ -618,8 +623,7 @@ def _cola_devhub_paso():
     if not isinstance(items, list):
         return
     DATA.mkdir(parents=True, exist_ok=True)
-    with _lock, COLA_HECHA.with_suffix(".lock").open("a") as cerrojo:
-        fcntl.flock(cerrojo, fcntl.LOCK_EX)
+    with _lock, cerrojo_archivo(COLA_HECHA.with_suffix(".lock")):
         try:
             registro = json.loads(COLA_HECHA.read_text(encoding="utf-8"))
         except FileNotFoundError:
@@ -690,7 +694,8 @@ def _cola_devhub_bucle():
 
 def register(app, lan_ip, tailscale_ip):
     DATA.mkdir(parents=True, exist_ok=True)
-    threading.Thread(target=_cola_devhub_bucle, daemon=True).start()
+    if es_mac():
+        threading.Thread(target=_cola_devhub_bucle, daemon=True).start()
 
     @app.get("/sede")
     def pagina(request: Request):
@@ -700,6 +705,9 @@ def register(app, lan_ip, tailscale_ip):
     @app.get("/api/sede/ecosistema")
     def ecosistema(request: Request):
         _admin(request)
+        if not es_mac():
+            return {"horas_juego_semana": 0, "modo_juego": False, "compilaciones": [],
+                    "compilaciones_pausadas": False, "descargas": [], "ext": None, "aviso": "Solo en Mac"}
         return {"horas_juego_semana": juegos.horas_semana(),
                 "modo_juego": bool(mac._modo().get("activo")),
                 "compilaciones": mac._compilaciones(),
@@ -995,6 +1003,7 @@ def register(app, lan_ip, tailscale_ip):
         _admin(request)
         p = _ruta_vault(body.ruta)
         rel = str(p.relative_to(VAULT.resolve()))[:-3]
+        solo_mac()
         if subprocess.run(["open", f"obsidian://open?vault=Cerebro&file={quote(rel)}"], check=False).returncode:
             raise HTTPException(503, "No se pudo abrir Obsidian en el Mac")
         return {"ok": True}
@@ -1024,14 +1033,14 @@ def register(app, lan_ip, tailscale_ip):
         orden = None
         if "🔥" in r:
             orden = ("Ejecuta YA esta idea en lo que puedas hacer tú (deja el resultado en Output/ del departamento) "
-                     "y pon en «En curso» del tablero adecuado los pasos que dependan del administrador")
+                     "y pon en «En curso» del tablero adecuado los pasos que dependan de Álvaro")
         elif "👍" in r:
             orden = "Organiza esta idea: añádela a «Por hacer» del tablero adecuado con 2-4 pasos concretos y fecha"
         if orden:
             try:
                 encargo(EncargoIn(motor="codex", trabajador="organizador", texto=f"{orden}. No envíes, compres ni publiques nada. Idea: {texto_idea}"), request)
                 encargo(EncargoIn(motor="codex", trabajador="ideas-dinero", texto=(
-                    "Al administrador le ha gustado esta idea: " + texto_idea + ". Aprende de ello: añade UNA línea nueva a «Lo que Claude ha aprendido de tus reacciones» "
+                    "A Álvaro le ha gustado esta idea: " + texto_idea + ". Aprende de ello: añade UNA línea nueva a «Lo que Claude ha aprendido de tus reacciones» "
                     "en Wiki/Ideas compartidas.md y añade 3 ideas NUEVAS, distintas y no repetidas, inspiradas en lo que le gusta, bajo la fecha de hoy "
                     "en «Ideas de Claude» (formato: `N. **Título.** texto — estado: nueva · tu opinión: `, continuando la numeración). "
                     "No repitas ideas ya reaccionadas con 👎 ni series descartadas. No envíes, compres ni publiques nada.")), request)
@@ -1047,9 +1056,9 @@ def register(app, lan_ip, tailscale_ip):
             raise HTTPException(400, "Escribe la idea")
         with _lock:
             lineas = IDEAS.read_text(encoding="utf-8").split("\n")
-            i = next((k for k, l in enumerate(lineas) if l.strip() == "## Ideas"), None)
+            i = next((k for k, l in enumerate(lineas) if l.strip() == "## Ideas de Álvaro"), None)
             if i is None:
-                raise HTTPException(500, "Falta la sección «Ideas»")
+                raise HTTPException(500, "Falta la sección «Ideas de Álvaro»")
             j = i + 1
             while j < len(lineas) and lineas[j].startswith("- "):
                 j += 1

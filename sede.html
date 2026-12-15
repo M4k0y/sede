@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0b0c">
+<meta name="theme-color" content="#0d0e12">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>Sede</title>
 <style>
@@ -186,11 +186,11 @@ input.f:focus,textarea.f:focus,select.f:focus{border-color:var(--accent);box-sha
 
 
 /* ===== Makoy Corp v2 (REDISENO.md): grafito + naranja Makoy, siempre oscuro ===== */
-:root{color-scheme:dark;--bg:#0b0b0c;--side:rgba(14,14,16,.78);--card:#141416;--card2:#1b1b1e;--line:rgba(255,255,255,.07);
-  --ink:#f2f1ee;--mute:#a3a2a0;--faint:#6f6e6c;--accent:#ff7a45;--accent2:#ffb36b;--tint:rgba(255,122,69,.14);
-  --ok:#3ddc97;--warn:#ffc94a;--bad:#ff6b6b;--grad:linear-gradient(135deg,#ff9a5a,#ff6a3d)}
-body{background:radial-gradient(1200px 420px at 50% -220px,rgba(255,122,69,.07),transparent 70%),var(--bg) fixed;color:var(--ink);-webkit-font-smoothing:antialiased}
-::selection{background:rgba(255,122,69,.32)}
+:root{color-scheme:dark;--bg:#0d0e12;--side:rgba(14,14,16,.78);--card:#17181f;--card2:#20212a;--line:rgba(255,255,255,.07);
+  --ink:#f2f1ee;--mute:#b0afbb;--faint:#6f6e6c;--accent:#d6d6d8;--accent2:var(--accent);--tint:color-mix(in srgb,var(--accent) 14%,transparent);
+  --ok:#3ddc97;--warn:#ffc94a;--bad:#ff6b6b;--grad:var(--accent)}
+body{background:radial-gradient(1200px 420px at 50% -220px,color-mix(in srgb,var(--accent) 7%,transparent),transparent 70%),var(--bg) fixed;color:var(--ink);-webkit-font-smoothing:antialiased}
+::selection{background:color-mix(in srgb,var(--accent) 32%,transparent)}
 aside,.mob{background:var(--side);-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);border-color:var(--line)}
 .card{background:var(--card);border:1px solid var(--line);box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 20px 40px -24px rgba(0,0,0,.8)}
 input.f,textarea.f,select.f{background:#0f0f11;border-color:var(--line);color:var(--ink)}
@@ -198,8 +198,8 @@ h1,h2,h3,.overview-header h1{font-family:-apple-system,BlinkMacSystemFont,"SF Pr
 h1,.overview-header h1{font-weight:700;letter-spacing:-.035em}
 .stat .n{font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .brand i,.nav b.hot{background:var(--grad)}
-.btn:not(.ghost){background:var(--accent);color:#1a0d06;border-color:transparent;font-weight:650;box-shadow:0 1px 0 rgba(255,255,255,.3) inset,0 8px 20px -10px rgba(255,122,69,.7)}
-.btn:not(.ghost):hover{background:#ff8b5c}
+.btn:not(.ghost){background:var(--accent);color:var(--accent-ink,#111114);border-color:transparent;font-weight:650;box-shadow:0 1px 0 rgba(255,255,255,.3) inset,0 8px 20px -10px color-mix(in srgb,var(--accent) 70%,transparent)}
+.btn:not(.ghost):hover{background:color-mix(in srgb,var(--accent) 86%,#fff)}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .card.click{transition:border-color .18s,transform .15s}.card.click:hover{border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
 </style>
@@ -211,6 +211,7 @@ h1,.overview-header h1{font-weight:700;letter-spacing:-.035em}
 <main><nav id="app-links" class="app-links" aria-label="Aplicaciones de Makoy"></nav><div id="main"><p class="muted" role="status">Cargando la Sede…</p></div><div data-enlace-movil="sede" style="margin-top:28px;opacity:.75"></div></main>
 <div class="ov" id="ov" onclick="if(event.target===this)cerrar()"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mh"><h3 id="mt"></h3><span id="ma"></span><button class="ib" onclick="cerrar()" aria-label="Cerrar">Cerrar</button></div><div class="mb" id="mb"></div></div></div>
 <div class="toast" id="toast" role="status"></div>
+<script src="/yo.js"></script>
 <script src="/ui_comun.js"></script>
 <script src="/biz.js"></script>
 <script src="/app/assets/sede_empleo.js"></script>
@@ -450,7 +451,7 @@ function resumen(m){
   const actividad=S.encargos.slice(0,4);
   m.innerHTML=`<div class="view">
     <header class="top overview-header">
-      <div><p class="date-label">${fecha[0].toUpperCase()+fecha.slice(1)}</p><h1>${saludo}</h1></div>
+      <div><p class="date-label">${fecha[0].toUpperCase()+fecha.slice(1)}</p><h1>${saludo}, Álvaro</h1></div>
       <div class="header-actions">
         <button class="btn ghost" onclick="refrescar()">${ico("ref")}Actualizar</button>
         <a class="btn" href="#encargos">${ico("send")}Nuevo encargo</a>
@@ -532,7 +533,7 @@ function ideas(m){
   const I=S.ideas,R=[["👍","Me gusta"],["👎","No"],["🔥","Hazlo ya"]];
   m.innerHTML=`<div class="view"><div class="top"><div><h1>Ideas compartidas</h1><p class="sub">La Sede propone, tú reaccionas, y las siguientes ideas aprenden de lo que te gusta.</p></div>
    <button class="btn ghost" onclick="obsidian('Wiki/Ideas compartidas.md')">${ico("obs")}Obsidian</button></div>
-   <div class="card"><b>Lo aprendido de tus reacciones</b>${I.aprendido.map(a=>`<div class="small muted" style="margin-top:6px">${inl(a)}</div>`).join("")}</div>
+   <details class="card"><summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center"><b>Lo aprendido de tus reacciones</b><span class="small muted">${I.aprendido.length} notas · ver</span></summary>${I.aprendido.slice().reverse().map(a=>`<div class="small muted" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">${inl(a)}</div>`).join("")}</details>
    <h2>Ideas de la Sede</h2><div class="grid">${I.claude.slice().reverse().filter(x=>!x.opinion).map(x=>`<div class="card idea"><div class="row" style="justify-content:space-between"><span class="small muted">${esc(x.fecha)} · ${x.n}</span>${x.opinion?`<span class="chip ac">${esc(x.opinion.slice(0,30))}</span>`:`<span class="chip">Sin opinión</span>`}</div>
     <h4>${inl(x.titulo)}</h4><p>${inl(x.texto.replace(/^[,.:;\s]+/,""))}</p>
     <div class="reac">${R.map(([e,l])=>`<button class="rb ${x.opinion.startsWith(e)?"on":""}" data-f="${esc(x.fecha)}" data-n="${x.n}" data-t="${esc(x.titulo)}" data-r="${e}">${e} ${l}</button>`).join("")}<button class="rb" data-f="${esc(x.fecha)}" data-n="${x.n}" data-t="${esc(x.titulo)}" data-r="">Comentar…</button></div></div>`).join("")}</div>
